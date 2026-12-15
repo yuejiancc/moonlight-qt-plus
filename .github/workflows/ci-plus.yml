@@ -88,6 +88,11 @@ jobs:
           set "PATH=%QT_PATH%;%PATH%"
           scripts\build-arch.bat Release x64
 
+      - name: Build Windows Setup Installer
+        shell: cmd
+        run: |
+          scripts\generate-bundle.bat Release
+
       - name: Automated Smoke Tests (Windows)
         shell: pwsh
         run: |
@@ -97,6 +102,12 @@ jobs:
           if (-not (Test-Path $exe)) {
             throw "Build output missing: $exe"
           }
+
+          $setupExe = "build\installer-release\MoonlightQtPlusSetup-$env:CI_VERSION.exe"
+          if (-not (Test-Path $setupExe)) {
+            throw "Setup installer missing: $setupExe"
+          }
+          Write-Host "Setup installer verified: $setupExe ($((Get-Item $setupExe).Length) bytes)"
 
           # 1. Verify critical runtime DLLs are deployed
           $requiredPatterns = @("Qt6Core.dll", "Qt6Quick.dll", "SDL2.dll", "SDL2_ttf.dll", "avcodec-*.dll")
@@ -128,6 +139,13 @@ jobs:
         with:
           name: MoonlightQtPlus-Portable-x64-${{ env.CI_VERSION }}
           path: build/MoonlightQtPlus-Portable-x64-*.zip
+          if-no-files-found: error
+
+      - name: Upload Windows Setup Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoonlightQtPlusSetup-${{ env.CI_VERSION }}
+          path: build/installer-release/MoonlightQtPlusSetup-*.exe
           if-no-files-found: error
 
   build-and-test-linux:
@@ -196,6 +214,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: MoonlightQtPlus-Portable-x64-${{ needs.setup.outputs.ci_version }}
+          path: release-assets
+
+      - name: Download Windows Setup Installer Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MoonlightQtPlusSetup-${{ needs.setup.outputs.ci_version }}
           path: release-assets
 
       - name: Download Linux Artifact

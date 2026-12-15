@@ -76,6 +76,7 @@
         <ExitCode Value="1638" Behavior="success" />
       </ExePackage>
 
+<?ifdef env.INCLUDE_ARM64 ?>
       <ExePackage Cache="remove"
                   PerMachine="yes"
                   Permanent="yes"
@@ -95,6 +96,7 @@
         <!-- Newer version installed is fine -->
         <ExitCode Value="1638" Behavior="success" />
       </ExePackage>
+<?endif?>
 
       <MsiPackage Id="Moonlight_x64"
                   SourceFile="$(env.BUILD_ROOT)\build-x64-$(env.BUILD_CONFIG)\Moonlight.msi"
@@ -105,6 +107,7 @@
         <MsiProperty Name="ADDDESKTOPSHORTCUT" Value="[AddDesktopShortcutCheckbox]" />
       </MsiPackage>
 
+<?ifdef env.INCLUDE_ARM64 ?>
       <MsiPackage Id="Moonlight_arm64"
                   SourceFile="$(env.BUILD_ROOT)\build-arm64-$(env.BUILD_CONFIG)\Moonlight.msi"
                   Name="Moonlight_arm64.msi"
@@ -113,6 +116,7 @@
         <MsiProperty Name="INSTALLFOLDER" Value="[InstallFolder]" />
         <MsiProperty Name="ADDDESKTOPSHORTCUT" Value="[AddDesktopShortcutCheckbox]" />
       </MsiPackage>
+<?endif?>
     </Chain>
 
   </Bundle>
