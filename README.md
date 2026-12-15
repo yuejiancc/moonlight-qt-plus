@@ -1,16 +1,18 @@
-# Moonlight PC
+# Moonlight PC Plus (`moonlight-qt-plus`)
 
-[Moonlight PC](https://moonlight-stream.org) is an open source PC client for NVIDIA GameStream and [Sunshine](https://github.com/LizardByte/Sunshine).
+**Moonlight PC Plus** (`yuejiancc/moonlight-qt-plus`) is an enhanced desktop client fork of [Moonlight PC](https://moonlight-stream.org) for NVIDIA GameStream, [Sunshine](https://github.com/LizardByte/Sunshine), and [Apollo](https://github.com/ClassicOldSong/Apollo), bringing Moonlight Plus / V+ style quality-of-life features to Windows and Linux.
 
-Moonlight also has mobile versions for [Android](https://github.com/moonlight-stream/moonlight-android) and [iOS](https://github.com/moonlight-stream/moonlight-ios).
+ [![CI & Release](https://github.com/yuejiancc/moonlight-qt-plus/actions/workflows/ci-plus.yml/badge.svg)](https://github.com/yuejiancc/moonlight-qt-plus/actions/workflows/ci-plus.yml)
+ [![Releases](https://img.shields.io/github/v/release/yuejiancc/moonlight-qt-plus?include_prereleases)](https://github.com/yuejiancc/moonlight-qt-plus/releases)
 
-You can follow development on our [Discord server](https://moonlight-stream.org/discord) and help translate Moonlight into your language on [Weblate](https://hosted.weblate.org/projects/moonlight/moonlight-qt/).
+## Plus Enhancements
+ - **Moonlight V+ Style Top Compact Status Bar**: Top-center frosted pill showing resolution/FPS, codec/HDR, Rx/Rd FPS, packet drop %, live MB/s bandwidth, RTT ± jitter, decode & host latency, and battery/volume (toggleable in Settings & Quick Menu)
+ - **Draggable Floating Action Ball (`M+`) & Frosted Control Panel**: Click or drag anywhere in-stream to adjust resolution, refresh rate (30–240 FPS), bitrate (2–500 Mbps), HDR, YUV 4:4:4 with one-click **Apply & Reconnect**, plus live volume slider (0–200%), mute, 2×2 toggles, and host shortcuts (`Win+D`, `Alt+Tab`, `Paste Text`)
+ - **Streaming Profiles & Quick Presets**: Save/load custom profiles, bind profiles per host, or apply one-click presets (LAN 4K 120Hz HDR, WAN Low Latency, Remote Office 4:4:4, Competitive 144Hz)
+ - **Customizable Hotkeys & Independent Audio**: Customize hotkey modifiers/keys, stream volume gain (0–200%), and SDL audio output device
+ - **App Library & UI Enhancements**: Real-time app search, favorite pinning (`★`), bottom-right Moonlight Plus badge (toggleable), Apollo virtual display request (`virtualDisplay=1`), and full Chinese UI localization
 
- [![Build](https://img.shields.io/github/actions/workflow/status/moonlight-stream/moonlight-qt/build.yml?branch=master)](https://github.com/moonlight-stream/moonlight-qt/actions/workflows/build.yml?query=branch%3Amaster)
- [![Downloads](https://img.shields.io/github/downloads/moonlight-stream/moonlight-qt/total)](https://github.com/moonlight-stream/moonlight-qt/releases)
- [![Translation Status](https://hosted.weblate.org/widgets/moonlight/-/moonlight-qt/svg-badge.svg)](https://hosted.weblate.org/projects/moonlight/moonlight-qt/)
-
-## Features
+## Base Features
  - Hardware accelerated video decoding on Windows, Mac, and Linux
  - H.264, HEVC, and AV1 codec support (AV1 requires Sunshine and a supported host GPU)
  - YUV 4:4:4 support (Sunshine only)
