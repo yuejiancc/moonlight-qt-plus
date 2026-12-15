@@ -12,6 +12,12 @@ Flickable {
     id: settingsPage
     objectName: qsTr("Settings")
 
+    readonly property bool isZh: StreamingPreferences.language === StreamingPreferences.LANG_ZH_CN ||
+                                 StreamingPreferences.language === StreamingPreferences.LANG_ZH_TW ||
+                                 (StreamingPreferences.language === StreamingPreferences.LANG_AUTO &&
+                                  Qt.locale().name.toLowerCase().indexOf("zh") === 0)
+    function t(zh, en) { return isZh ? zh : en }
+
     signal languageChanged()
 
     boundsBehavior: Flickable.OvershootBounds
@@ -1817,7 +1823,7 @@ Flickable {
             id: plusSettingsGroupBox
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
             padding: 12
-            title: "<font color=\"#FFB74D\">" + qsTr("Moonlight Plus Enhancements") + "</font>"
+            title: "<font color=\"#FFB74D\">" + settingsPage.t("Moonlight Plus 增强设置", qsTr("Moonlight Plus Enhancements")) + "</font>"
             font.pointSize: 12
 
             Column {
@@ -1827,14 +1833,14 @@ Flickable {
                 // --- Profiles & Quick Presets ---
                 Label {
                     width: parent.width
-                    text: qsTr("Streaming Profiles & Quick Presets")
+                    text: settingsPage.t("多配置方案与一键场景预设", qsTr("Streaming Profiles & Quick Presets"))
                     font.pointSize: 11
                     font.bold: true
                 }
 
                 Label {
                     width: parent.width
-                    text: qsTr("Active Profile: ") + StreamingPreferences.activeProfile
+                    text: settingsPage.t("当前方案：", qsTr("Active Profile: ")) + StreamingPreferences.activeProfile
                     font.pointSize: 9
                     color: "#B0BEC5"
                 }
@@ -1861,7 +1867,7 @@ Flickable {
                     }
 
                     Button {
-                        text: qsTr("Load")
+                        text: settingsPage.t("加载", qsTr("Load"))
                         onClicked: {
                             if (profileSelector.currentText) {
                                 StreamingPreferences.loadProfile(profileSelector.currentText)
@@ -1870,7 +1876,7 @@ Flickable {
                     }
 
                     Button {
-                        text: qsTr("Delete")
+                        text: settingsPage.t("删除", qsTr("Delete"))
                         enabled: profileSelector.currentText !== "Default"
                         onClicked: {
                             if (profileSelector.currentText) {
@@ -1887,12 +1893,12 @@ Flickable {
                     TextField {
                         id: newProfileNameField
                         Layout.fillWidth: true
-                        placeholderText: qsTr("New profile name (e.g. Office / 4K TV)")
+                        placeholderText: settingsPage.t("输入新方案名称（如：办公 / 客厅4K）", qsTr("New profile name (e.g. Office / 4K TV)"))
                         selectByMouse: true
                     }
 
                     Button {
-                        text: qsTr("Save As")
+                        text: settingsPage.t("保存为", qsTr("Save As"))
                         enabled: newProfileNameField.text.trim().length > 0
                         onClicked: {
                             if (StreamingPreferences.saveProfile(newProfileNameField.text)) {
@@ -1907,19 +1913,19 @@ Flickable {
                     spacing: 6
 
                     Button {
-                        text: qsTr("LAN 4K 120Hz HDR")
+                        text: settingsPage.t("局域网 4K 120Hz HDR", qsTr("LAN 4K 120Hz HDR"))
                         onClicked: StreamingPreferences.applyPreset("lan_4k_hdr")
                     }
                     Button {
-                        text: qsTr("WAN Low Latency")
+                        text: settingsPage.t("外网低延迟 1080p", qsTr("WAN Low Latency"))
                         onClicked: StreamingPreferences.applyPreset("wan_low_latency")
                     }
                     Button {
-                        text: qsTr("Remote Office (4:4:4)")
+                        text: settingsPage.t("远程办公 (YUV 4:4:4)", qsTr("Remote Office (4:4:4)"))
                         onClicked: StreamingPreferences.applyPreset("remote_office")
                     }
                     Button {
-                        text: qsTr("Competitive 144Hz")
+                        text: settingsPage.t("竞技高刷 144Hz", qsTr("Competitive 144Hz"))
                         onClicked: StreamingPreferences.applyPreset("competitive_fps")
                     }
                 }
@@ -1927,7 +1933,8 @@ Flickable {
                 // --- Independent Audio Volume & Output Device ---
                 Label {
                     width: parent.width
-                    text: qsTr("Stream Audio Volume: %1%").arg(StreamingPreferences.audioVolume) + (StreamingPreferences.audioMuted ? qsTr(" (Muted)") : "")
+                    text: settingsPage.t("串流独立音量：", qsTr("Stream Audio Volume: ")) + StreamingPreferences.audioVolume + "%" +
+                          (StreamingPreferences.audioMuted ? settingsPage.t(" (已静音)", qsTr(" (Muted)")) : "")
                     font.pointSize: 11
                     font.bold: true
                 }
@@ -1947,7 +1954,7 @@ Flickable {
                     }
 
                     CheckBox {
-                        text: qsTr("Mute")
+                        text: settingsPage.t("静音", qsTr("Mute"))
                         checked: StreamingPreferences.audioMuted
                         onCheckedChanged: StreamingPreferences.audioMuted = checked
                     }
@@ -1958,7 +1965,7 @@ Flickable {
                     spacing: 8
 
                     Label {
-                        text: qsTr("Audio Output Device:")
+                        text: settingsPage.t("音频输出设备:", qsTr("Audio Output Device:"))
                         font.pointSize: 10
                     }
 
@@ -1970,7 +1977,7 @@ Flickable {
                             rawDevices = StreamingPreferences.getAudioOutputDevices()
                             var displayList = []
                             for (var i = 0; i < rawDevices.length; i++) {
-                                displayList.push(rawDevices[i] === "" ? qsTr("System Default") : rawDevices[i])
+                                displayList.push(rawDevices[i] === "" ? settingsPage.t("系统默认设备", qsTr("System Default")) : rawDevices[i])
                             }
                             model = displayList
                             var idx = rawDevices.indexOf(StreamingPreferences.audioDevice)
@@ -1984,10 +1991,18 @@ Flickable {
                     }
                 }
 
-                // --- Enhanced HUD & Apollo Virtual Display ---
+                // --- Floating Ball, Plus Badge, HUD & Apollo Virtual Display ---
                 CheckBox {
                     width: parent.width
-                    text: qsTr("Show Floating Action Ball while streaming")
+                    text: settingsPage.t("在右下角显示 Moonlight Plus 版本悬浮标", qsTr("Show Moonlight Plus badge in bottom-right corner"))
+                    font.pointSize: 11
+                    checked: StreamingPreferences.showPlusBadge
+                    onCheckedChanged: StreamingPreferences.showPlusBadge = checked
+                }
+
+                CheckBox {
+                    width: parent.width
+                    text: settingsPage.t("串流时显示可拖动悬浮球 (M+)", qsTr("Show draggable Floating Action Ball while streaming"))
                     font.pointSize: 11
                     checked: StreamingPreferences.showFloatingBall
                     onCheckedChanged: StreamingPreferences.showFloatingBall = checked
@@ -1995,7 +2010,7 @@ Flickable {
 
                 CheckBox {
                     width: parent.width
-                    text: qsTr("Enhanced Performance HUD (show audio & quick menu hint)")
+                    text: settingsPage.t("增强性能监控 HUD（显示音量与快捷菜单提示）", qsTr("Enhanced Performance HUD (show audio & quick menu hint)"))
                     font.pointSize: 11
                     checked: StreamingPreferences.enhancedPerfOverlay
                     onCheckedChanged: StreamingPreferences.enhancedPerfOverlay = checked
@@ -2003,7 +2018,7 @@ Flickable {
 
                 CheckBox {
                     width: parent.width
-                    text: qsTr("Request Virtual Display on Host (Apollo / Sunshine)")
+                    text: settingsPage.t("请求主机启用虚拟显示器（Apollo / Sunshine）", qsTr("Request Virtual Display on Host (Apollo / Sunshine)"))
                     font.pointSize: 11
                     checked: StreamingPreferences.requestVirtualDisplay
                     onCheckedChanged: StreamingPreferences.requestVirtualDisplay = checked
@@ -2011,13 +2026,14 @@ Flickable {
                     ToolTip.delay: 800
                     ToolTip.timeout: 5000
                     ToolTip.visible: hovered
-                    ToolTip.text: qsTr("Appends virtualDisplay=1 to the launch request for Apollo or Sunshine forks with virtual display support.")
+                    ToolTip.text: settingsPage.t("启动串流时附加 virtualDisplay=1 参数，供 Apollo 或支持虚拟屏的 Sunshine 使用。",
+                                                 qsTr("Appends virtualDisplay=1 to the launch request for Apollo or Sunshine forks with virtual display support."))
                 }
 
                 // --- Custom Hotkeys ---
                 Label {
                     width: parent.width
-                    text: qsTr("In-Stream Hotkeys & Quick Menu")
+                    text: settingsPage.t("串流快捷键与悬浮菜单热键", qsTr("In-Stream Hotkeys & Quick Menu"))
                     font.pointSize: 11
                     font.bold: true
                 }
@@ -2027,7 +2043,7 @@ Flickable {
                     spacing: 8
 
                     Label {
-                        text: qsTr("Hotkey Modifier:")
+                        text: settingsPage.t("热键修饰键:", qsTr("Hotkey Modifier:"))
                         font.pointSize: 10
                     }
 
@@ -2035,7 +2051,7 @@ Flickable {
                         id: hotkeyModifierCombo
                         Layout.fillWidth: true
                         model: [
-                            "Ctrl + Alt + Shift (Default)",
+                            settingsPage.t("Ctrl + Alt + Shift (默认)", "Ctrl + Alt + Shift (Default)"),
                             "Ctrl + Alt",
                             "Alt + Shift"
                         ]
@@ -2050,7 +2066,7 @@ Flickable {
                     columnSpacing: 8
                     rowSpacing: 4
 
-                    Label { text: qsTr("Quick Menu:"); font.pointSize: 10 }
+                    Label { text: settingsPage.t("快捷菜单:", qsTr("Quick Menu:")); font.pointSize: 10 }
                     TextField {
                         Layout.preferredWidth: 50
                         maximumLength: 1
@@ -2058,7 +2074,7 @@ Flickable {
                         onEditingFinished: if (text.trim().length > 0) StreamingPreferences.hotkeyQuickMenu = text.trim().toLowerCase()
                     }
 
-                    Label { text: qsTr("Mute:"); font.pointSize: 10 }
+                    Label { text: settingsPage.t("静音切换:", qsTr("Mute:")); font.pointSize: 10 }
                     TextField {
                         Layout.preferredWidth: 50
                         maximumLength: 1
@@ -2066,7 +2082,7 @@ Flickable {
                         onEditingFinished: if (text.trim().length > 0) StreamingPreferences.hotkeyToggleMute = text.trim().toLowerCase()
                     }
 
-                    Label { text: qsTr("Volume +:"); font.pointSize: 10 }
+                    Label { text: settingsPage.t("音量 +:", qsTr("Volume +:")); font.pointSize: 10 }
                     TextField {
                         Layout.preferredWidth: 50
                         maximumLength: 1
@@ -2074,7 +2090,7 @@ Flickable {
                         onEditingFinished: if (text.trim().length > 0) StreamingPreferences.hotkeyVolumeUp = text.trim().toLowerCase()
                     }
 
-                    Label { text: qsTr("Volume -:"); font.pointSize: 10 }
+                    Label { text: settingsPage.t("音量 -:", qsTr("Volume -:")); font.pointSize: 10 }
                     TextField {
                         Layout.preferredWidth: 50
                         maximumLength: 1
@@ -2082,7 +2098,7 @@ Flickable {
                         onEditingFinished: if (text.trim().length > 0) StreamingPreferences.hotkeyVolumeDown = text.trim().toLowerCase()
                     }
 
-                    Label { text: qsTr("Fullscreen:"); font.pointSize: 10 }
+                    Label { text: settingsPage.t("全屏切换:", qsTr("Fullscreen:")); font.pointSize: 10 }
                     TextField {
                         Layout.preferredWidth: 50
                         maximumLength: 1
@@ -2090,7 +2106,7 @@ Flickable {
                         onEditingFinished: if (text.trim().length > 0) StreamingPreferences.hotkeyToggleFullScreen = text.trim().toLowerCase()
                     }
 
-                    Label { text: qsTr("Stats HUD:"); font.pointSize: 10 }
+                    Label { text: settingsPage.t("性能 HUD:", qsTr("Stats HUD:")); font.pointSize: 10 }
                     TextField {
                         Layout.preferredWidth: 50
                         maximumLength: 1
@@ -2101,7 +2117,8 @@ Flickable {
 
                 Label {
                     width: parent.width
-                    text: qsTr("Tip: Press Modifier + Quick Menu key (default Ctrl+Alt+Shift+O) or Gamepad Select+LB+RB+Y during streaming to open the interactive Quick Menu.")
+                    text: settingsPage.t("提示：串流时可直接点击或拖动左下角 M+ 悬浮球，或按 修饰键+快捷菜单键（默认 Ctrl+Alt+Shift+O）/ 手柄 Select+LB+RB+Y 呼出悬浮控制面板，拖动面板标题栏也可自由移动。",
+                                         qsTr("Tip: Click or drag the floating M+ ball during streaming, or press Modifier + Quick Menu key (default Ctrl+Alt+Shift+O) / Gamepad Select+LB+RB+Y to open the movable control panel."))
                     font.pointSize: 9
                     color: "#B0BEC5"
                     wrapMode: Text.Wrap

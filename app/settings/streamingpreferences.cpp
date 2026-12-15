@@ -59,6 +59,7 @@
 #define SER_AUDIODEVICE "audiodevice"
 #define SER_ENHANCEDPERFOVERLAY "enhancedperfoverlay"
 #define SER_SHOWFLOATINGBALL "showfloatingball"
+#define SER_SHOWPLUSBADGE "showplusbadge"
 #define SER_REQUESTVIRTUALDISPLAY "requestvirtualdisplay"
 #define SER_HOTKEYMODIFIER "hotkeymodifier"
 #define SER_HK_QUICKMENU "hk_quickmenu"
@@ -202,6 +203,7 @@ void StreamingPreferences::loadFromSettings(QSettings& settings)
     audioDevice = settings.value(SER_AUDIODEVICE, QString()).toString();
     enhancedPerfOverlay = settings.value(SER_ENHANCEDPERFOVERLAY, true).toBool();
     showFloatingBall = settings.value(SER_SHOWFLOATINGBALL, true).toBool();
+    showPlusBadge = settings.value(SER_SHOWPLUSBADGE, true).toBool();
     requestVirtualDisplay = settings.value(SER_REQUESTVIRTUALDISPLAY, false).toBool();
     hotkeyModifier = static_cast<HotkeyModifier>(settings.value(SER_HOTKEYMODIFIER,
                                                                 static_cast<int>(HotkeyModifier::HM_CTRL_ALT_SHIFT)).toInt());
@@ -416,6 +418,7 @@ void StreamingPreferences::saveToSettings(QSettings& settings) const
     settings.setValue(SER_AUDIODEVICE, audioDevice);
     settings.setValue(SER_ENHANCEDPERFOVERLAY, enhancedPerfOverlay);
     settings.setValue(SER_SHOWFLOATINGBALL, showFloatingBall);
+    settings.setValue(SER_SHOWPLUSBADGE, showPlusBadge);
     settings.setValue(SER_REQUESTVIRTUALDISPLAY, requestVirtualDisplay);
     settings.setValue(SER_HOTKEYMODIFIER, static_cast<int>(hotkeyModifier));
     settings.setValue(SER_HK_QUICKMENU, hotkeyQuickMenu);
@@ -472,6 +475,7 @@ void StreamingPreferences::emitAllChanged()
     emit audioDeviceChanged();
     emit enhancedPerfOverlayChanged();
     emit showFloatingBallChanged();
+    emit showPlusBadgeChanged();
     emit requestVirtualDisplayChanged();
     emit hotkeysChanged();
     emit activeProfileChanged();

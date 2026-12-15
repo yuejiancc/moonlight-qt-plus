@@ -26,7 +26,8 @@ public:
         ActionPasteClipboard,
         ActionDisconnect,
         ActionQuitApp,
-        ActionFloatingBall
+        ActionFloatingBall,
+        ActionDragHeader
     };
 
     explicit QuickMenu(SdlInputHandler* inputHandler);
@@ -63,6 +64,8 @@ private:
     void renderPanel();
 
     bool mapWindowToSurface(int winX, int winY, SDL_Window* window, int& outSurfX, int& outSurfY) const;
+    void getOverlayOrigin(SDL_Window* window, int& outOriginX, int& outOriginY, int& outDrawW, int& outDrawH) const;
+    void clampCustomPosition(SDL_Window* window);
     ActionId hitTest(int surfX, int surfY) const;
     void executeAction(ActionId action);
     void updateVolumeFromSurfaceX(int surfX);
@@ -73,6 +76,15 @@ private:
     bool m_WasCaptureActiveBeforeOpen;
     bool m_BallHovered;
     bool m_DraggingVolume;
+    bool m_DraggingWidget;
+    bool m_DragMoved;
+    int m_DragStartWinX;
+    int m_DragStartWinY;
+    int m_DragStartPosX;
+    int m_DragStartPosY;
+    bool m_HasCustomPos;
+    int m_PosX;
+    int m_PosY;
     ActionId m_HoveredAction;
     int m_SelectedIndex; // Keyboard/gamepad focus index
 

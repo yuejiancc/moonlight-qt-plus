@@ -130,6 +130,23 @@ void OverlayManager::setCustomOverlaySurface(OverlayType type, SDL_Surface* surf
     }
 }
 
+void OverlayManager::setOverlayPosition(OverlayType type, int x, int y, bool useCustomPos)
+{
+    m_Overlays[type].hasCustomPos = useCustomPos;
+    m_Overlays[type].customX = x;
+    m_Overlays[type].customY = y;
+}
+
+bool OverlayManager::getOverlayPosition(OverlayType type, int& x, int& y) const
+{
+    if (!m_Overlays[type].hasCustomPos) {
+        return false;
+    }
+    x = m_Overlays[type].customX;
+    y = m_Overlays[type].customY;
+    return true;
+}
+
 SDL_Color OverlayManager::getOverlayColor(OverlayType type)
 {
     return m_Overlays[type].color;

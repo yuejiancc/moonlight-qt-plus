@@ -171,6 +171,7 @@ public:
     Q_PROPERTY(QString audioDevice MEMBER audioDevice NOTIFY audioDeviceChanged)
     Q_PROPERTY(bool enhancedPerfOverlay MEMBER enhancedPerfOverlay NOTIFY enhancedPerfOverlayChanged)
     Q_PROPERTY(bool showFloatingBall MEMBER showFloatingBall NOTIFY showFloatingBallChanged)
+    Q_PROPERTY(bool showPlusBadge MEMBER showPlusBadge NOTIFY showPlusBadgeChanged)
     Q_PROPERTY(bool requestVirtualDisplay MEMBER requestVirtualDisplay NOTIFY requestVirtualDisplayChanged)
     Q_PROPERTY(HotkeyModifier hotkeyModifier MEMBER hotkeyModifier NOTIFY hotkeysChanged)
     Q_PROPERTY(QString hotkeyQuickMenu MEMBER hotkeyQuickMenu NOTIFY hotkeysChanged)
@@ -240,6 +241,7 @@ public:
     QString audioDevice;
     bool enhancedPerfOverlay;
     bool showFloatingBall;
+    bool showPlusBadge;
     bool requestVirtualDisplay;
     HotkeyModifier hotkeyModifier;
     QString hotkeyQuickMenu;
@@ -296,6 +298,7 @@ signals:
     void audioDeviceChanged();
     void enhancedPerfOverlayChanged();
     void showFloatingBallChanged();
+    void showPlusBadgeChanged();
     void requestVirtualDisplayChanged();
     void hotkeysChanged();
     void activeProfileChanged();

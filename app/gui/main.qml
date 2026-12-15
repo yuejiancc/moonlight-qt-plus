@@ -512,6 +512,61 @@ ApplicationWindow {
         }
     }
 
+    Rectangle {
+        id: plusFloatingBadge
+        visible: StreamingPreferences.showPlusBadge
+        z: 99
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 16
+        anchors.bottomMargin: 14
+        height: 30
+        width: badgeRow.implicitWidth + 22
+        radius: 15
+        color: badgeMouseArea.containsMouse ? "#EE1D4ED8" : "#CC141B29"
+        border.color: badgeMouseArea.containsMouse ? "#FF93C5FD" : "#AA60A5FA"
+        border.width: 1
+
+        Row {
+            id: badgeRow
+            anchors.centerIn: parent
+            spacing: 7
+
+            Rectangle {
+                width: 8
+                height: 8
+                radius: 4
+                color: "#60A5FA"
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            Label {
+                text: "Moonlight Plus"
+                color: "#F1F5F9"
+                font.pointSize: 9
+                font.bold: true
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
+
+        MouseArea {
+            id: badgeMouseArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: navigateTo("SettingsView.qml", SettingsView)
+        }
+
+        ToolTip.visible: badgeMouseArea.containsMouse
+        ToolTip.delay: 500
+        ToolTip.text: (StreamingPreferences.language === StreamingPreferences.LANG_ZH_CN ||
+                       StreamingPreferences.language === StreamingPreferences.LANG_ZH_TW ||
+                       (StreamingPreferences.language === StreamingPreferences.LANG_AUTO &&
+                        Qt.locale().name.toLowerCase().indexOf("zh") === 0))
+                      ? "Moonlight Plus 增强版（点击打开设置，可在设置中隐藏此悬浮标）"
+                      : "Moonlight Plus Edition (Click to open Settings; can be hidden in Settings)"
+    }
+
     NavigableDialog {
         id: addPcDialog
         property string label: qsTr("Enter the IP address of your host PC:")

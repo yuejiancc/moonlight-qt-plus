@@ -16,6 +16,11 @@ CenteredGridView {
     property bool showGames
 
     id: appGrid
+    readonly property bool isZh: StreamingPreferences.language === StreamingPreferences.LANG_ZH_CN ||
+                                 StreamingPreferences.language === StreamingPreferences.LANG_ZH_TW ||
+                                 (StreamingPreferences.language === StreamingPreferences.LANG_AUTO &&
+                                  Qt.locale().name.toLowerCase().indexOf("zh") === 0)
+    function t(zh, en) { return isZh ? zh : en }
     focus: true
     activeFocusOnTab: true
     topMargin: 20
@@ -86,7 +91,7 @@ CenteredGridView {
                 id: appSearchField
                 Layout.fillWidth: true
                 Layout.maximumWidth: 320
-                placeholderText: qsTr("Search apps...")
+                placeholderText: appGrid.t("搜索应用...", qsTr("Search apps..."))
                 selectByMouse: true
                 onTextChanged: appModel.setSearchFilter(text)
             }
@@ -94,14 +99,14 @@ CenteredGridView {
             Button {
                 id: favOnlyBtn
                 checkable: true
-                text: checked ? qsTr("★ Favorites Only") : qsTr("☆ All Apps")
+                text: checked ? appGrid.t("★ 仅看收藏", qsTr("★ Favorites Only")) : appGrid.t("☆ 全部应用", qsTr("☆ All Apps"))
                 onCheckedChanged: appModel.setFavoritesOnly(checked)
             }
 
             Item { Layout.fillWidth: true }
 
             Label {
-                text: qsTr("Host Profile:")
+                text: appGrid.t("主机配置方案:", qsTr("Host Profile:"))
                 font.pointSize: 10
             }
 
@@ -109,7 +114,7 @@ CenteredGridView {
                 id: hostProfileCombo
                 implicitWidth: 180
                 function refreshProfiles() {
-                    var list = [qsTr("(Use Global)")]
+                    var list = [appGrid.t("(跟随全局设置)", qsTr("(Use Global)"))]
                     var saved = StreamingPreferences.getProfileNames()
                     for (var i = 0; i < saved.length; i++) {
                         list.push(saved[i])
@@ -389,7 +394,7 @@ CenteredGridView {
                 NavigableMenuItem {
                     checkable: true
                     checked: model.favorite
-                    text: qsTr("Favorite (Pin to Top)")
+                    text: appGrid.t("收藏（置顶显示）", qsTr("Favorite (Pin to Top)"))
                     onTriggered: appModel.setAppFavorite(model.index, !model.favorite)
                 }
                 NavigableMenuItem {

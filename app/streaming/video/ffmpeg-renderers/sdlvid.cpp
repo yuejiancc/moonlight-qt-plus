@@ -239,7 +239,15 @@ void SdlRenderer::renderOverlay(Overlay::OverlayType type)
                 SDL_DestroyTexture(m_OverlayTextures[type]);
             }
 
-            if (type == Overlay::OverlayStatusUpdate) {
+            int customX = 0, customY = 0;
+            if (Session::get() != nullptr &&
+                Session::get()->getOverlayManager().getOverlayPosition(type, customX, customY)) {
+                SDL_Rect viewportRect;
+                SDL_RenderGetViewport(m_Renderer, &viewportRect);
+                m_OverlayRects[type].x = SDL_clamp(customX, 0, SDL_max(0, viewportRect.w - newSurface->w));
+                m_OverlayRects[type].y = SDL_clamp(customY, 0, SDL_max(0, viewportRect.h - newSurface->h));
+            }
+            else if (type == Overlay::OverlayStatusUpdate) {
                 // Bottom Left
                 SDL_Rect viewportRect;
                 SDL_RenderGetViewport(m_Renderer, &viewportRect);

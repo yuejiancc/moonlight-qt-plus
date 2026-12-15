@@ -207,7 +207,13 @@ void EGLRenderer::renderOverlay(Overlay::OverlayType type, int viewportWidth, in
 
         // These overlay positions differ from the other renderers because OpenGL
         // places the origin in the lower-left corner instead of the upper-left.
-        if (type == Overlay::OverlayStatusUpdate) {
+        int customX = 0, customY = 0;
+        if (Session::get() != nullptr &&
+            Session::get()->getOverlayManager().getOverlayPosition(type, customX, customY)) {
+            overlayRect.x = SDL_clamp(customX, 0, SDL_max(0, viewportWidth - newSurface->w));
+            overlayRect.y = SDL_clamp(viewportHeight - customY - newSurface->h, 0, SDL_max(0, viewportHeight - newSurface->h));
+        }
+        else if (type == Overlay::OverlayStatusUpdate) {
             // Bottom Left
             overlayRect.x = 0;
             overlayRect.y = 0;

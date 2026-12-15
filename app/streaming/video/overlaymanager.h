@@ -35,6 +35,8 @@ public:
     void setOverlayTextUpdated(OverlayType type);
     void setOverlayState(OverlayType type, bool enabled);
     void setCustomOverlaySurface(OverlayType type, SDL_Surface* surface);
+    void setOverlayPosition(OverlayType type, int x, int y, bool useCustomPos);
+    bool getOverlayPosition(OverlayType type, int& x, int& y) const;
     SDL_Color getOverlayColor(OverlayType type);
     int getOverlayFontSize(OverlayType type);
     SDL_Surface* getUpdatedOverlaySurface(OverlayType type);
@@ -53,6 +55,9 @@ private:
 
         TTF_Font* font;
         SDL_Surface* surface;
+        bool hasCustomPos;
+        int customX;
+        int customY;
     } m_Overlays[OverlayMax];
     IOverlayRenderer* m_Renderer;
     QByteArray m_FontData;

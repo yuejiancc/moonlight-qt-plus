@@ -218,6 +218,15 @@ QuickMenu::QuickMenu(SdlInputHandler* inputHandler)
       m_WasCaptureActiveBeforeOpen(false),
       m_BallHovered(false),
       m_DraggingVolume(false),
+      m_DraggingWidget(false),
+      m_DragMoved(false),
+      m_DragStartWinX(0),
+      m_DragStartWinY(0),
+      m_DragStartPosX(0),
+      m_DragStartPosY(0),
+      m_HasCustomPos(false),
+      m_PosX(0),
+      m_PosY(0),
       m_HoveredAction(ActionNone),
       m_SelectedIndex(0),
       m_SurfaceWidth(0),
@@ -380,6 +389,9 @@ void QuickMenu::renderFloatingBall()
                   static_cast<int>(radius * 2) + 4, static_cast<int>(radius * 2) + 4 }
     });
 
+    if (m_HasCustomPos) {
+        Session::get()->getOverlayManager().setOverlayPosition(Overlay::OverlayStatusUpdate, m_PosX, m_PosY, true);
+    }
     Session::get()->getOverlayManager().setCustomOverlaySurface(Overlay::OverlayStatusUpdate, surf);
 }
 
@@ -420,9 +432,9 @@ void QuickMenu::renderPanel()
     const int contentW = card.w - pad * 2;
     int curY = card.y + 16;
 
-    // --- Header ---
+    // --- Header (draggable) ---
     drawText(surf, m_FontTitle, "Moonlight Plus", {241, 245, 249, 255}, contentX, curY);
-    drawText(surf, m_FontSmall, "Quick Control Panel", {148, 163, 184, 255}, contentX, curY + 22);
+    drawText(surf, m_FontSmall, "Drag header to move", {148, 163, 184, 255}, contentX, curY + 22);
 
     // Close button (top-right circular button)
     SDL_Rect closeRect = { card.x + card.w - pad - 30, curY + 2, 30, 30 };
@@ -432,6 +444,10 @@ void QuickMenu::renderPanel()
                closeHot ? SDL_Color{252, 165, 165, 255} : SDL_Color{71, 85, 105, 180}, 1.2f);
     drawText(surf, m_FontBody, "X", {248, 250, 252, 255}, closeRect.x + 15, closeRect.y + 15, true, true);
     m_Controls.append({ ActionClose, closeRect });
+
+    // Draggable header region (left of close button)
+    SDL_Rect headerDragRect = { card.x, card.y, closeRect.x - card.x - 6, 62 };
+    m_Controls.append({ ActionDragHeader, headerDragRect });
 
     curY += 50;
 
@@ -585,7 +601,43 @@ void QuickMenu::renderPanel()
 
     m_SurfaceWidth = canvasW;
     m_SurfaceHeight = canvasH;
+    if (m_HasCustomPos) {
+        Session::get()->getOverlayManager().setOverlayPosition(Overlay::OverlayStatusUpdate, m_PosX, m_PosY, true);
+    }
     Session::get()->getOverlayManager().setCustomOverlaySurface(Overlay::OverlayStatusUpdate, surf);
+}
+
+void QuickMenu::getOverlayOrigin(SDL_Window* window, int& outOriginX, int& outOriginY, int& outDrawW, int& outDrawH) const
+{
+    int winW = 0, winH = 0;
+    SDL_GetWindowSize(window, &winW, &winH);
+    outDrawW = winW;
+    outDrawH = winH;
+    SDL_GL_GetDrawableSize(window, &outDrawW, &outDrawH);
+    if (outDrawW <= 0 || outDrawH <= 0) {
+        outDrawW = winW;
+        outDrawH = winH;
+    }
+
+    if (m_HasCustomPos) {
+        outOriginX = std::clamp(m_PosX, 0, std::max(0, outDrawW - m_SurfaceWidth));
+        outOriginY = std::clamp(m_PosY, 0, std::max(0, outDrawH - m_SurfaceHeight));
+    }
+    else {
+        outOriginX = 0;
+        outOriginY = std::max(0, outDrawH - m_SurfaceHeight);
+    }
+}
+
+void QuickMenu::clampCustomPosition(SDL_Window* window)
+{
+    if (window == nullptr) {
+        return;
+    }
+    int drawW = 0, drawH = 0, ox = 0, oy = 0;
+    getOverlayOrigin(window, ox, oy, drawW, drawH);
+    m_PosX = std::clamp(m_PosX, 0, std::max(0, drawW - m_SurfaceWidth));
+    m_PosY = std::clamp(m_PosY, 0, std::max(0, drawH - m_SurfaceHeight));
 }
 
 bool QuickMenu::mapWindowToSurface(int winX, int winY, SDL_Window* window, int& outSurfX, int& outSurfY) const
@@ -600,23 +652,14 @@ bool QuickMenu::mapWindowToSurface(int winX, int winY, SDL_Window* window, int& 
         return false;
     }
 
-    // Account for HiDPI drawable vs window coordinates (OverlayManager renders in drawable/pixel space)
-    int drawW = winW, drawH = winH;
-    SDL_GL_GetDrawableSize(window, &drawW, &drawH);
-    if (drawW <= 0 || drawH <= 0) {
-        drawW = winW;
-        drawH = winH;
-    }
+    int originX = 0, originY = 0, drawW = 0, drawH = 0;
+    getOverlayOrigin(window, originX, originY, drawW, drawH);
 
     float scaleX = static_cast<float>(drawW) / static_cast<float>(winW);
     float scaleY = static_cast<float>(drawH) / static_cast<float>(winH);
 
     int px = static_cast<int>(winX * scaleX);
     int py = static_cast<int>(winY * scaleY);
-
-    // OverlayStatusUpdate is anchored to Bottom-Left: (0, drawH - m_SurfaceHeight)
-    int originX = 0;
-    int originY = drawH - m_SurfaceHeight;
 
     outSurfX = px - originX;
     outSurfY = py - originY;
@@ -740,8 +783,35 @@ void QuickMenu::executeAction(ActionId action)
 bool QuickMenu::handleMouseMotion(const SDL_MouseMotionEvent* event, SDL_Window* window)
 {
     // If relative mouse mode is active, user is playing FPS game; don't intercept
-    if (!m_Open && SDL_GetRelativeMouseMode()) {
+    if (!m_Open && !m_DraggingWidget && SDL_GetRelativeMouseMode()) {
         return false;
+    }
+
+    if (m_DraggingWidget && window != nullptr) {
+        int winW = 0, winH = 0, drawW = 0, drawH = 0, ox = 0, oy = 0;
+        SDL_GetWindowSize(window, &winW, &winH);
+        getOverlayOrigin(window, ox, oy, drawW, drawH);
+        float scaleX = (winW > 0) ? static_cast<float>(drawW) / static_cast<float>(winW) : 1.0f;
+        float scaleY = (winH > 0) ? static_cast<float>(drawH) / static_cast<float>(winH) : 1.0f;
+
+        int dxWin = event->x - m_DragStartWinX;
+        int dyWin = event->y - m_DragStartWinY;
+        if (std::abs(dxWin) > 4 || std::abs(dyWin) > 4) {
+            m_DragMoved = true;
+        }
+        if (m_DragMoved) {
+            m_HasCustomPos = true;
+            m_PosX = m_DragStartPosX + static_cast<int>(dxWin * scaleX);
+            m_PosY = m_DragStartPosY + static_cast<int>(dyWin * scaleY);
+            clampCustomPosition(window);
+            if (m_Open) {
+                renderPanel();
+            }
+            else {
+                renderFloatingBall();
+            }
+        }
+        return true;
     }
 
     int sx = 0, sy = 0;
@@ -774,7 +844,7 @@ bool QuickMenu::handleMouseMotion(const SDL_MouseMotionEvent* event, SDL_Window*
 
 bool QuickMenu::handleMouseButton(const SDL_MouseButtonEvent* event, SDL_Window* window)
 {
-    if (!m_Open && SDL_GetRelativeMouseMode()) {
+    if (!m_Open && !m_DraggingWidget && SDL_GetRelativeMouseMode()) {
         return false;
     }
 
@@ -793,12 +863,24 @@ bool QuickMenu::handleMouseButton(const SDL_MouseButtonEvent* event, SDL_Window*
                     m_DraggingVolume = true;
                     updateVolumeFromSurfaceX(sx);
                 }
+                else if (hit == ActionDragHeader) {
+                    int ox = 0, oy = 0, dw = 0, dh = 0;
+                    getOverlayOrigin(window, ox, oy, dw, dh);
+                    m_DraggingWidget = true;
+                    m_DragMoved = false;
+                    m_DragStartWinX = event->x;
+                    m_DragStartWinY = event->y;
+                    m_DragStartPosX = ox;
+                    m_DragStartPosY = oy;
+                }
                 else if (hit != ActionNone) {
                     executeAction(hit);
                 }
             }
             else if (event->state == SDL_RELEASED) {
                 m_DraggingVolume = false;
+                m_DraggingWidget = false;
+                m_DragMoved = false;
             }
         }
         else if (event->button == SDL_BUTTON_RIGHT && event->state == SDL_PRESSED) {
@@ -808,8 +890,22 @@ bool QuickMenu::handleMouseButton(const SDL_MouseButtonEvent* event, SDL_Window*
     }
 
     if (m_ShowFloatingBall && event->button == SDL_BUTTON_LEFT) {
-        if (inside && hitTest(sx, sy) == ActionFloatingBall) {
-            if (event->state == SDL_RELEASED) {
+        if (event->state == SDL_PRESSED && inside && hitTest(sx, sy) == ActionFloatingBall) {
+            int ox = 0, oy = 0, dw = 0, dh = 0;
+            getOverlayOrigin(window, ox, oy, dw, dh);
+            m_DraggingWidget = true;
+            m_DragMoved = false;
+            m_DragStartWinX = event->x;
+            m_DragStartWinY = event->y;
+            m_DragStartPosX = ox;
+            m_DragStartPosY = oy;
+            return true;
+        }
+        else if (event->state == SDL_RELEASED && m_DraggingWidget) {
+            bool wasDragged = m_DragMoved;
+            m_DraggingWidget = false;
+            m_DragMoved = false;
+            if (!wasDragged) {
                 open();
             }
             return true;
