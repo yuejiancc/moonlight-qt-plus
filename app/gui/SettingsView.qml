@@ -2155,6 +2155,13 @@ Flickable {
                     color: "#B0BEC5"
                     wrapMode: Text.Wrap
                 }
+
+                Label {
+                    width: parent.width
+                    text: "Moonlight Qt Plus " + SystemProperties.versionString
+                    font.pointSize: 9
+                    color: "#78909C"
+                }
             }
         }
     }

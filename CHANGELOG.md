@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to **Moonlight Qt Plus (`moonlight-qt-plus`)** are documented in this file.
+
+## [v6.2.1] - 2026-12-15
+
+Initial stable release of **Moonlight Qt Plus** (`6.2.1 (based on Moonlight 6.2.0)`).
+
+### Added
+- **Moonlight V+ Style Top Compact Status Bar**: Top-center frosted pill overlay displaying `Resolution@FPS`, `Codec/HDR`, `Rx/Rd FPS`, packet drop `%`, live `MB/s` bandwidth, `RTT ± jitter`, decode & host latency, and battery/volume (toggleable in Settings and via Quick Menu `Stats HUD` / `Ctrl+Alt+Shift+S`).
+- **Draggable Floating Action Ball (`M+`) & Frosted Quick Control Panel**:
+  - Freely drag the floating ball or panel header anywhere on screen across D3D11, DXVA2, Vulkan (libplacebo), SDL, and EGL renderers.
+  - Live **Stream Settings** controls for Resolution, Refresh Rate (`30–240 FPS`), Bitrate (`2–500 Mbps`), HDR, and YUV 4:4:4 with one-click **Apply & Reconnect** (seamlessly resumes the active host app).
+  - Interactive `0%–200%` audio volume slider, mute toggle, 2×2 quick toggles (`Stats HUD`, `Mouse Mode`, `Fullscreen`, `Input Grab`), one-click host shortcuts (`Win+D`, `Alt+Tab`, `Paste Text`), and `Disconnect` / `Quit Host App`.
+  - Automatic mouse capture release when opening the panel in relative mode, and automatic restoration on close.
+- **Touchpad Multi-Finger Gesture Forwarding** (Input Settings, opt-in `forwardTouchpadGestures`):
+  - 2-finger pinch zoom (`SDL_MULTIGESTURE` → `Ctrl + Scroll` pulses).
+  - 3-finger swipes (`Up`: `Win+Tab` Task View, `Down`: `Win+D` Show Desktop, `Left/Right`: continuous `Alt+Tab` window switching).
+  - Strict injected-modifier tracking and forced release on focus loss, finger lift, and teardown to prevent stuck keys.
+- **Streaming Profiles & Quick Presets**: Save/load/delete custom profiles, bind profiles per host, and apply 4 built-in presets (`LAN 4K 120Hz HDR`, `WAN Low Latency`, `Remote Office 4:4:4`, `Competitive 144Hz`).
+- **Customizable Hotkeys & Independent Audio**: Customize hotkey modifier (`Ctrl+Alt+Shift`, `Ctrl+Alt`, `Alt+Shift`) and per-action keys; independent `0%–200%` stream volume gain, mute toggle, and SDL audio output device selection.
+- **App Library & UI Enhancements**: Real-time app search filter, favorite pinning (`★`), per-host profile selector, Apollo / Sunshine virtual display request (`virtualDisplay=1`), toggleable bottom-right `Moonlight Plus` floating badge, and full Chinese localization for all Plus UI elements.
+- **Side-by-Side Coexistence with Official Moonlight**: Isolated `Moonlight Qt Plus` QSettings storage, standalone Windows WiX `UpgradeCode` GUIDs and install directory, independent macOS `CFBundleIdentifier`, and GitHub Actions CI/Release workflow.

@@ -465,8 +465,8 @@ int main(int argc, char *argv[])
     // it is critical that these be called before Path::initialize().
     QCoreApplication::setOrganizationName("Moonlight Game Streaming Project");
     QCoreApplication::setOrganizationDomain("moonlight-stream.com");
-    QCoreApplication::setApplicationName("Moonlight");
-    QGuiApplication::setApplicationDisplayName("Moonlight Plus");
+    QCoreApplication::setApplicationName("Moonlight Qt Plus");
+    QGuiApplication::setApplicationDisplayName("Moonlight Qt Plus");
 
     if (QFile(QDir::currentPath() + "/portable.dat").exists()) {
         QSettings::setDefaultFormat(QSettings::IniFormat);

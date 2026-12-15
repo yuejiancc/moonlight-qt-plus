@@ -3,8 +3,8 @@
 	<id>com.moonlight_stream.Moonlight</id>
 	<metadata_license>CC0-1.0</metadata_license>
 	<project_license>GPL-3.0+</project_license>
-	<name>Moonlight</name>
-	<summary>Stream games and other applications from another PC running Sunshine or GeForce Experience</summary>
+	<name>Moonlight Qt Plus</name>
+	<summary>Stream games and other applications from another PC running Sunshine, Apollo, or GeForce Experience</summary>
 
 	<description>
 		<p>Moonlight can stream games and other applications from another PC with Sunshine or GeForce Experience software installed.</p>
@@ -20,10 +20,10 @@
 		</ul>
 	</description>
 
-	<url type="homepage">https://moonlight-stream.org</url>
-	<url type="bugtracker">https://github.com/moonlight-stream/moonlight-qt/issues</url>
+	<url type="homepage">https://github.com/yuejiancc/moonlight-qt-plus</url>
+	<url type="bugtracker">https://github.com/yuejiancc/moonlight-qt-plus/issues</url>
 	<url type="help">https://github.com/moonlight-stream/moonlight-docs/wiki/Setup-Guide</url>
-	<url type="vcs-browser">https://github.com/moonlight-stream/moonlight-qt</url>
+	<url type="vcs-browser">https://github.com/yuejiancc/moonlight-qt-plus</url>
 	<developer id="org.moonlight-stream">
 		<name>Moonlight Game Streaming Team</name>
 	</developer>
@@ -51,6 +51,18 @@
 	</screenshots>
 
 	<releases>
+		<release version="6.2.1" date="2026-12-15">
+			<description>
+				<p>Initial release of Moonlight Qt Plus (based on Moonlight 6.2.0):</p>
+				<ul>
+					<li>Moonlight V+ style top-center compact status bar</li>
+					<li>Draggable floating action ball and frosted glass control panel with live resolution, refresh rate, bitrate, HDR/YUV 4:4:4 adjustments and seamless reconnect</li>
+					<li>Touchpad multi-finger gesture forwarding (2-finger pinch zoom and 3-finger swipes) with stuck-key protection</li>
+					<li>Streaming profiles, quick presets, per-host profile binding, custom hotkeys, independent stream audio volume and output device selection</li>
+					<li>App library search, favorite pinning, bottom-right Plus badge, Apollo virtual display request, and Chinese UI localization</li>
+				</ul>
+			</description>
+		</release>
 		<release version="6.2.0" date="2026-10-03">
 			<description>
 				<p>New features:</p>

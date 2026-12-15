@@ -1,16 +1,19 @@
-# Moonlight PC Plus (`moonlight-qt-plus`)
+# Moonlight Qt Plus (`moonlight-qt-plus`)
 
-**Moonlight PC Plus** (`yuejiancc/moonlight-qt-plus`) is an enhanced desktop client fork of [Moonlight PC](https://moonlight-stream.org) for NVIDIA GameStream, [Sunshine](https://github.com/LizardByte/Sunshine), and [Apollo](https://github.com/ClassicOldSong/Apollo), bringing Moonlight Plus / V+ style quality-of-life features to Windows and Linux.
+**Moonlight Qt Plus** (`yuejiancc/moonlight-qt-plus`) is an enhanced desktop client based on upstream [moonlight-stream/moonlight-qt](https://github.com/moonlight-stream/moonlight-qt) (`v6.2.0`), bringing Moonlight Plus / V+ style quality-of-life features to Windows and Linux while staying fully compatible with NVIDIA GameStream, [Sunshine](https://github.com/LizardByte/Sunshine), and [Apollo](https://github.com/ClassicOldSong/Apollo).
 
  [![CI & Release](https://github.com/yuejiancc/moonlight-qt-plus/actions/workflows/ci-plus.yml/badge.svg)](https://github.com/yuejiancc/moonlight-qt-plus/actions/workflows/ci-plus.yml)
  [![Releases](https://img.shields.io/github/v/release/yuejiancc/moonlight-qt-plus?include_prereleases)](https://github.com/yuejiancc/moonlight-qt-plus/releases)
 
 ## Plus Enhancements
  - **Moonlight V+ Style Top Compact Status Bar**: Top-center frosted pill showing resolution/FPS, codec/HDR, Rx/Rd FPS, packet drop %, live MB/s bandwidth, RTT ± jitter, decode & host latency, and battery/volume (toggleable in Settings & Quick Menu)
- - **Draggable Floating Action Ball (`M+`) & Frosted Control Panel**: Click or drag anywhere in-stream to adjust resolution, refresh rate (30–240 FPS), bitrate (2–500 Mbps), HDR, YUV 4:4:4 with one-click **Apply & Reconnect**, plus live volume slider (0–200%), mute, 2×2 toggles, and host shortcuts (`Win+D`, `Alt+Tab`, `Paste Text`)
+ - **Draggable Floating Action Ball (`M+`) & Frosted Control Panel**: Click or drag anywhere in-stream to adjust resolution, refresh rate (30–240 FPS), bitrate (2–500 Mbps), HDR, and YUV 4:4:4 with one-click **Apply & Reconnect**, plus live volume slider (0–200%), mute, 2×2 toggles, and host shortcuts (`Win+D`, `Alt+Tab`, `Paste Text`)
+ - **Touchpad Multi-Finger Gesture Forwarding**: Intercepts local laptop trackpad 2-finger pinch zoom (`Ctrl + Scroll`) and 3-finger swipes (`Win+Tab` Task View, `Win+D` Show Desktop, continuous `Alt+Tab` window switching) with strict stuck-key modifier protection
  - **Streaming Profiles & Quick Presets**: Save/load custom profiles, bind profiles per host, or apply one-click presets (LAN 4K 120Hz HDR, WAN Low Latency, Remote Office 4:4:4, Competitive 144Hz)
  - **Customizable Hotkeys & Independent Audio**: Customize hotkey modifiers/keys, stream volume gain (0–200%), and SDL audio output device
- - **App Library & UI Enhancements**: Real-time app search, favorite pinning (`★`), bottom-right Moonlight Plus badge (toggleable), Apollo virtual display request (`virtualDisplay=1`), and full Chinese UI localization
+ - **App Library, Isolation & UI Enhancements**: Real-time app search, favorite pinning (`★`), isolated `Moonlight Qt Plus` configuration & Windows installer GUID (coexists cleanly with official Moonlight), bottom-right Plus badge (toggleable), Apollo virtual display request (`virtualDisplay=1`), and full Chinese UI localization
+
+See [CHANGELOG.md](CHANGELOG.md) for full release notes.
 
 ## Base Features
  - Hardware accelerated video decoding on Windows, Mac, and Linux

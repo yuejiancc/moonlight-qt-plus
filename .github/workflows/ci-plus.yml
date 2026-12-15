@@ -119,15 +119,15 @@ jobs:
       - name: Package Portable ZIP
         shell: pwsh
         run: |
-          $zipName = "MoonlightPlusPortable-x64-$env:CI_VERSION.zip"
+          $zipName = "MoonlightQtPlus-Portable-x64-$env:CI_VERSION.zip"
           Compress-Archive -Path "build\deploy-x64-release\*" -DestinationPath "build\$zipName" -Force
           Write-Host "Packaged build\$zipName"
 
       - name: Upload Windows Portable Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MoonlightPlusPortable-x64-${{ env.CI_VERSION }}
-          path: build/MoonlightPlusPortable-x64-*.zip
+          name: MoonlightQtPlus-Portable-x64-${{ env.CI_VERSION }}
+          path: build/MoonlightQtPlus-Portable-x64-*.zip
           if-no-files-found: error
 
   build-and-test-linux:
@@ -172,14 +172,14 @@ jobs:
           CI_VERSION: ${{ needs.setup.outputs.ci_version }}
         run: |
           mkdir -p dist-linux
-          cp app/moonlight dist-linux/MoonlightPlus
-          tar -czf "MoonlightPlus-Linux-x64-${CI_VERSION}.tar.gz" -C dist-linux MoonlightPlus
+          cp app/moonlight dist-linux/MoonlightQtPlus
+          tar -czf "MoonlightQtPlus-Linux-x64-${CI_VERSION}.tar.gz" -C dist-linux MoonlightQtPlus
 
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MoonlightPlus-Linux-x64-${{ needs.setup.outputs.ci_version }}
-          path: MoonlightPlus-Linux-x64-*.tar.gz
+          name: MoonlightQtPlus-Linux-x64-${{ needs.setup.outputs.ci_version }}
+          path: MoonlightQtPlus-Linux-x64-*.tar.gz
           if-no-files-found: error
 
   release:
@@ -195,13 +195,13 @@ jobs:
       - name: Download Windows Portable Artifact
         uses: actions/download-artifact@v4
         with:
-          name: MoonlightPlusPortable-x64-${{ needs.setup.outputs.ci_version }}
+          name: MoonlightQtPlus-Portable-x64-${{ needs.setup.outputs.ci_version }}
           path: release-assets
 
       - name: Download Linux Artifact
         uses: actions/download-artifact@v4
         with:
-          name: MoonlightPlus-Linux-x64-${{ needs.setup.outputs.ci_version }}
+          name: MoonlightQtPlus-Linux-x64-${{ needs.setup.outputs.ci_version }}
           path: release-assets
 
       - name: Render Release Notes
@@ -225,7 +225,7 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: Moonlight Plus ${{ github.ref_name }}
+          name: Moonlight Qt Plus ${{ github.ref_name }}
           body_path: release-notes-rendered.md
           files: release-assets/*
           prerelease: ${{ contains(github.ref_name, '-') }}
