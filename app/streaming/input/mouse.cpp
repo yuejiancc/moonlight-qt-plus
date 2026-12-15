@@ -106,6 +106,10 @@ void SdlInputHandler::handleMouseMotionEvent(SDL_MouseMotionEvent* event)
         return;
     }
 
+    if (m_TouchpadGestureHandler.shouldSuppressPointerInput()) {
+        return;
+    }
+
     if (!isCaptureActive()) {
         // Not capturing
         return;
@@ -190,6 +194,10 @@ void SdlInputHandler::handleMouseMotionEvent(SDL_MouseMotionEvent* event)
 
 void SdlInputHandler::handleMouseWheelEvent(SDL_MouseWheelEvent* event)
 {
+    if (m_TouchpadGestureHandler.shouldSuppressPointerInput()) {
+        return;
+    }
+
     if (!isCaptureActive()) {
         // Not capturing
         return;

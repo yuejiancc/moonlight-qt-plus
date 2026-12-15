@@ -174,6 +174,9 @@ public:
     void
     quitApp();
 
+    bool
+    setLiveBitrate(int bitrateKbps);
+
     void
     startApp(QString verb,
              bool isGfe,

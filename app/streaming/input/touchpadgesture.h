@@ -3,6 +3,7 @@
 #include "SDL_compat.h"
 
 #include <QHash>
+#include <QVector>
 #include <cstdint>
 
 class TouchpadGestureHandler
@@ -14,9 +15,18 @@ public:
     void setEnabled(bool enabled);
     bool isEnabled() const { return m_Enabled; }
 
+    // Attach/detach SDL window for OS-native Precision Touchpad Raw Input (Windows)
+    void attachWindow(SDL_Window* window);
+    void detachWindow();
+
     // Returns true if the event was consumed by touchpad gesture handling
+    bool handleSysWMEvent(const SDL_SysWMEvent* event, SDL_Window* window);
     bool handleTouchFingerEvent(const SDL_TouchFingerEvent* event, SDL_Window* window);
     bool handleMultiGestureEvent(const SDL_MultiGestureEvent* event, SDL_Window* window);
+
+    // Returns true if a multi-finger gesture is currently active or recently triggered
+    // (used to suppress redundant OS-synthesized mouse/wheel events)
+    bool shouldSuppressPointerInput() const;
 
     // Must be called on focus loss, stream end, or forced reset to guarantee zero stuck keys
     void resetAndReleaseModifiers();
@@ -27,9 +37,16 @@ private:
         float y;
     };
 
+    struct TrackpadContact {
+        uint32_t id;
+        float x;
+        float y;
+    };
+
     bool isTrackpadDevice(SDL_TouchID touchId) const;
     bool hasInputFocus(SDL_Window* window) const;
     void computeCentroid(float& outX, float& outY) const;
+    void processRawContacts(const QVector<TrackpadContact>& contacts);
 
     void pressModifier(uint8_t modifierBit, short vkCode);
     void releaseModifier(uint8_t modifierBit, short vkCode);
@@ -39,9 +56,9 @@ private:
     void sendPinchZoomPulse(signed char scrollClicks);
     void triggerAltTabStep(bool reverse);
 
-    static constexpr float kPinchStepThreshold = 0.04f;
-    static constexpr float kSwipeTriggerThreshold = 0.12f;
-    static constexpr float kAltTabRepeatThreshold = 0.10f;
+    static constexpr float kPinchStepThreshold = 0.035f;
+    static constexpr float kSwipeTriggerThreshold = 0.10f;
+    static constexpr float kAltTabRepeatThreshold = 0.09f;
 
     // Windows Virtual-Key codes for Limelight protocol
     static constexpr short kVkTab     = 0x09;
@@ -52,9 +69,12 @@ private:
     static constexpr short kVkLWin    = 0x5B;
 
     bool m_Enabled;
+    bool m_RawInputRegistered;
     uint8_t m_InjectedModifiers;
 
     // Pinch zoom state
+    bool m_PinchTracking;
+    float m_LastPinchDist;
     float m_PinchAccumDist;
 
     // 3-finger swipe state
@@ -66,4 +86,6 @@ private:
     float m_SwipeStartX;
     float m_SwipeStartY;
     float m_AltTabAnchorX;
+
+    Uint32 m_SuppressPointerUntilMs;
 };

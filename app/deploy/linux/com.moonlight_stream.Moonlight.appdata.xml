@@ -51,6 +51,15 @@
 	</screenshots>
 
 	<releases>
+		<release version="6.2.2" date="2026-12-15">
+			<description>
+				<p>Bugfixes &amp; Enhancements:</p>
+				<ul>
+					<li>Fixed Windows Precision Touchpad multi-finger gesture capture using Win32 Raw Input HID (2-finger pinch zoom &amp; 3-finger swipes)</li>
+					<li>Added non-disconnecting live bitrate adjustment in the floating Quick Control Panel via async host /bitrate API</li>
+				</ul>
+			</description>
+		</release>
 		<release version="6.2.1" date="2026-12-15">
 			<description>
 				<p>Initial release of Moonlight Qt Plus (based on Moonlight 6.2.0):</p>

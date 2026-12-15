@@ -1,11 +1,23 @@
 #include "touchpadgesture.h"
 
 #include <Limelight.h>
+#include <SDL_syswm.h>
 #include <cmath>
+#include <vector>
+
+#if defined(Q_OS_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <Windows.h>
+#include <hidsdi.h>
+#include <hidpi.h>
+#endif
 
 TouchpadGestureHandler::TouchpadGestureHandler(bool enabled)
     : m_Enabled(enabled),
+      m_RawInputRegistered(false),
       m_InjectedModifiers(0),
+      m_PinchTracking(false),
+      m_LastPinchDist(0.0f),
       m_PinchAccumDist(0.0f),
       m_ThreeFingerTracking(false),
       m_SwipeTriggered(false),
@@ -13,12 +25,14 @@ TouchpadGestureHandler::TouchpadGestureHandler(bool enabled)
       m_ConsumedCurrentTouchCycle(false),
       m_SwipeStartX(0.0f),
       m_SwipeStartY(0.0f),
-      m_AltTabAnchorX(0.0f)
+      m_AltTabAnchorX(0.0f),
+      m_SuppressPointerUntilMs(0)
 {
 }
 
 TouchpadGestureHandler::~TouchpadGestureHandler()
 {
+    detachWindow();
     resetAndReleaseModifiers();
 }
 
@@ -31,6 +45,73 @@ void TouchpadGestureHandler::setEnabled(bool enabled)
     if (!m_Enabled) {
         resetAndReleaseModifiers();
     }
+}
+
+void TouchpadGestureHandler::attachWindow(SDL_Window* window)
+{
+#if defined(Q_OS_WIN32)
+    if (!m_Enabled || window == nullptr || m_RawInputRegistered) {
+        return;
+    }
+
+    SDL_SysWMinfo wmInfo;
+    SDL_VERSION(&wmInfo.version);
+    if (!SDL_GetWindowWMInfo(window, &wmInfo) || wmInfo.subsystem != SDL_SYSWM_WINDOWS) {
+        return;
+    }
+
+    SDL_EventState(SDL_SYSWMEVENT, SDL_ENABLE);
+
+    RAWINPUTDEVICE rid = {};
+    rid.usUsagePage = 0x0D; // HID_USAGE_PAGE_DIGITIZER
+    rid.usUsage = 0x05;     // HID_USAGE_DIGITIZER_TOUCH_PAD (Windows Precision Touchpad)
+    rid.dwFlags = 0;        // Foreground only
+    rid.hwndTarget = wmInfo.info.win.window;
+
+    if (RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
+        m_RawInputRegistered = true;
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                    "Registered Windows Precision Touchpad Raw Input for gesture forwarding");
+    }
+    else {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                    "RegisterRawInputDevices(Precision Touchpad) failed: %lu",
+                    GetLastError());
+    }
+#else
+    Q_UNUSED(window);
+#endif
+}
+
+void TouchpadGestureHandler::detachWindow()
+{
+#if defined(Q_OS_WIN32)
+    if (!m_RawInputRegistered) {
+        return;
+    }
+
+    RAWINPUTDEVICE rid = {};
+    rid.usUsagePage = 0x0D;
+    rid.usUsage = 0x05;
+    rid.dwFlags = RIDEV_REMOVE;
+    rid.hwndTarget = nullptr;
+    RegisterRawInputDevices(&rid, 1, sizeof(rid));
+    m_RawInputRegistered = false;
+#endif
+}
+
+bool TouchpadGestureHandler::shouldSuppressPointerInput() const
+{
+    if (!m_Enabled) {
+        return false;
+    }
+    if (m_ThreeFingerTracking || m_AltTabActive || m_PinchTracking) {
+        return true;
+    }
+    if (m_SuppressPointerUntilMs != 0 && !SDL_TICKS_PASSED(SDL_GetTicks(), m_SuppressPointerUntilMs)) {
+        return true;
+    }
+    return false;
 }
 
 bool TouchpadGestureHandler::isTrackpadDevice(SDL_TouchID touchId) const
@@ -105,6 +186,8 @@ void TouchpadGestureHandler::releaseAllInjectedModifiers()
 void TouchpadGestureHandler::resetAndReleaseModifiers()
 {
     releaseAllInjectedModifiers();
+    m_PinchTracking = false;
+    m_LastPinchDist = 0.0f;
     m_PinchAccumDist = 0.0f;
     m_ActiveFingers.clear();
     m_ThreeFingerTracking = false;
@@ -143,6 +226,267 @@ void TouchpadGestureHandler::triggerAltTabStep(bool reverse)
     }
 }
 
+void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& contacts)
+{
+    const int count = contacts.size();
+
+    if (count == 0) {
+        if (m_ThreeFingerTracking || m_AltTabActive || m_PinchTracking || m_InjectedModifiers != 0) {
+            m_SuppressPointerUntilMs = SDL_GetTicks() + 140;
+        }
+        resetAndReleaseModifiers();
+        return;
+    }
+
+    // --- 3-finger swipe recognition ---
+    if (count >= 3) {
+        m_PinchTracking = false;
+        m_PinchAccumDist = 0.0f;
+
+        float cx = 0.0f, cy = 0.0f;
+        for (int i = 0; i < 3; i++) {
+            cx += contacts[i].x;
+            cy += contacts[i].y;
+        }
+        cx /= 3.0f;
+        cy /= 3.0f;
+
+        if (!m_ThreeFingerTracking) {
+            m_ThreeFingerTracking = true;
+            m_SwipeTriggered = false;
+            m_AltTabActive = false;
+            m_ConsumedCurrentTouchCycle = true;
+            m_SwipeStartX = cx;
+            m_SwipeStartY = cy;
+            m_AltTabAnchorX = cx;
+            m_SuppressPointerUntilMs = SDL_GetTicks() + 200;
+            return;
+        }
+
+        m_SuppressPointerUntilMs = SDL_GetTicks() + 200;
+
+        if (m_AltTabActive) {
+            float stepDx = cx - m_AltTabAnchorX;
+            if (stepDx >= kAltTabRepeatThreshold) {
+                m_AltTabAnchorX = cx;
+                triggerAltTabStep(false);
+            }
+            else if (stepDx <= -kAltTabRepeatThreshold) {
+                m_AltTabAnchorX = cx;
+                triggerAltTabStep(true);
+            }
+        }
+        else if (!m_SwipeTriggered) {
+            float dx = cx - m_SwipeStartX;
+            float dy = cy - m_SwipeStartY;
+            float absDx = std::fabs(dx);
+            float absDy = std::fabs(dy);
+
+            if (absDy > absDx && absDy >= kSwipeTriggerThreshold) {
+                m_SwipeTriggered = true;
+                if (dy < 0.0f) {
+                    sendAtomicKeyCombo(MODIFIER_META, kVkLWin, kVkTab);
+                }
+                else {
+                    sendAtomicKeyCombo(MODIFIER_META, kVkLWin, kVkD);
+                }
+            }
+            else if (absDx >= absDy && absDx >= kSwipeTriggerThreshold) {
+                m_SwipeTriggered = true;
+                m_AltTabActive = true;
+                m_AltTabAnchorX = cx;
+                triggerAltTabStep(dx < 0.0f);
+            }
+        }
+        return;
+    }
+
+    // --- 2-finger pinch zoom recognition ---
+    if (count == 2 && !m_ThreeFingerTracking && !m_AltTabActive) {
+        float dx = contacts[0].x - contacts[1].x;
+        float dy = contacts[0].y - contacts[1].y;
+        float dist = std::sqrt(dx * dx + dy * dy);
+
+        if (!m_PinchTracking) {
+            m_PinchTracking = true;
+            m_LastPinchDist = dist;
+            m_PinchAccumDist = 0.0f;
+            return;
+        }
+
+        float delta = dist - m_LastPinchDist;
+        m_LastPinchDist = dist;
+        m_PinchAccumDist += delta;
+
+        if (m_PinchAccumDist >= kPinchStepThreshold) {
+            m_PinchAccumDist = 0.0f;
+            m_SuppressPointerUntilMs = SDL_GetTicks() + 180;
+            sendPinchZoomPulse(1); // Zoom in
+        }
+        else if (m_PinchAccumDist <= -kPinchStepThreshold) {
+            m_PinchAccumDist = 0.0f;
+            m_SuppressPointerUntilMs = SDL_GetTicks() + 180;
+            sendPinchZoomPulse(-1); // Zoom out
+        }
+        return;
+    }
+
+    // Fewer than 2 fingers: end pinch tracking
+    m_PinchTracking = false;
+    m_PinchAccumDist = 0.0f;
+}
+
+bool TouchpadGestureHandler::handleSysWMEvent(const SDL_SysWMEvent* event, SDL_Window* window)
+{
+#if defined(Q_OS_WIN32)
+    if (!m_Enabled || event == nullptr || event->msg == nullptr) {
+        return false;
+    }
+
+    if (event->msg->subsystem != SDL_SYSWM_WINDOWS || event->msg->msg.win.msg != WM_INPUT) {
+        return false;
+    }
+
+    if (!hasInputFocus(window)) {
+        resetAndReleaseModifiers();
+        return false;
+    }
+
+    HRAWINPUT hRawInput = reinterpret_cast<HRAWINPUT>(event->msg->msg.win.lParam);
+    UINT rawSize = 0;
+    if (GetRawInputData(hRawInput, RID_INPUT, nullptr, &rawSize, sizeof(RAWINPUTHEADER)) != 0 || rawSize == 0) {
+        return false;
+    }
+
+    std::vector<BYTE> rawBuf(rawSize);
+    if (GetRawInputData(hRawInput, RID_INPUT, rawBuf.data(), &rawSize, sizeof(RAWINPUTHEADER)) != rawSize) {
+        return false;
+    }
+
+    const RAWINPUT* raw = reinterpret_cast<const RAWINPUT*>(rawBuf.data());
+    if (raw->header.dwType != RIM_TYPEHID) {
+        return false;
+    }
+
+    // Fetch HID preparsed data for this device
+    UINT preparsedSize = 0;
+    if (GetRawInputDeviceInfoW(raw->header.hDevice, RIDI_PREPARSEDDATA, nullptr, &preparsedSize) != 0 || preparsedSize == 0) {
+        return false;
+    }
+
+    std::vector<BYTE> preparsedBuf(preparsedSize);
+    if (GetRawInputDeviceInfoW(raw->header.hDevice, RIDI_PREPARSEDDATA, preparsedBuf.data(), &preparsedSize) == static_cast<UINT>(-1)) {
+        return false;
+    }
+
+    PHIDP_PREPARSED_DATA preparsed = reinterpret_cast<PHIDP_PREPARSED_DATA>(preparsedBuf.data());
+    HIDP_CAPS caps = {};
+    if (HidP_GetCaps(preparsed, &caps) != HIDP_STATUS_SUCCESS) {
+        return false;
+    }
+
+    // Verify this HID device is a Precision Touchpad (UsagePage 0x0D, Usage 0x05)
+    if (caps.UsagePage != 0x0D || caps.Usage != 0x05) {
+        return false;
+    }
+
+    USHORT valueCapsCount = caps.NumberInputValueCaps;
+    std::vector<HIDP_VALUE_CAPS> valueCaps(valueCapsCount);
+    if (valueCapsCount == 0 ||
+        HidP_GetValueCaps(HidP_Input, valueCaps.data(), &valueCapsCount, preparsed) != HIDP_STATUS_SUCCESS) {
+        return false;
+    }
+
+    USHORT buttonCapsCount = caps.NumberInputButtonCaps;
+    std::vector<HIDP_BUTTON_CAPS> buttonCaps(buttonCapsCount);
+    if (buttonCapsCount > 0) {
+        HidP_GetButtonCaps(HidP_Input, buttonCaps.data(), &buttonCapsCount, preparsed);
+    }
+
+    const BYTE* reportPtr = raw->data.hid.bRawData;
+    const DWORD reportSize = raw->data.hid.dwSizeHid;
+    const DWORD reportCount = raw->data.hid.dwCount;
+
+    for (DWORD r = 0; r < reportCount; r++) {
+        PCHAR report = reinterpret_cast<PCHAR>(const_cast<BYTE*>(reportPtr + r * reportSize));
+
+        // Discover all distinct contact link collections that carry X/Y
+        struct ContactSlot {
+            USHORT linkCollection;
+            LONG minX, maxX;
+            LONG minY, maxY;
+            bool hasX, hasY;
+        };
+        QHash<USHORT, ContactSlot> slotsByLink;
+
+        for (USHORT i = 0; i < valueCapsCount; i++) {
+            const HIDP_VALUE_CAPS& vc = valueCaps[i];
+            if (vc.IsRange) {
+                continue;
+            }
+            if (vc.UsagePage == 0x01 && vc.NotRange.Usage == 0x30) { // Generic Desktop X
+                auto& s = slotsByLink[vc.LinkCollection];
+                s.linkCollection = vc.LinkCollection;
+                s.minX = vc.LogicalMin;
+                s.maxX = vc.LogicalMax;
+                s.hasX = true;
+            }
+            else if (vc.UsagePage == 0x01 && vc.NotRange.Usage == 0x31) { // Generic Desktop Y
+                auto& s = slotsByLink[vc.LinkCollection];
+                s.linkCollection = vc.LinkCollection;
+                s.minY = vc.LogicalMin;
+                s.maxY = vc.LogicalMax;
+                s.hasY = true;
+            }
+        }
+
+        QVector<TrackpadContact> activeContacts;
+        for (auto it = slotsByLink.cbegin(); it != slotsByLink.cend(); ++it) {
+            const ContactSlot& slot = it.value();
+            if (!slot.hasX || !slot.hasY || slot.maxX <= slot.minX || slot.maxY <= slot.minY) {
+                continue;
+            }
+
+            // Check Tip Switch (UsagePage 0x0D, Usage 0x42) in this link collection
+            ULONG usageLen = 8;
+            USAGE usages[8] = {};
+            bool tipDown = false;
+            if (HidP_GetUsages(HidP_Input, 0x0D, slot.linkCollection, usages, &usageLen, preparsed, report, reportSize) == HIDP_STATUS_SUCCESS) {
+                for (ULONG u = 0; u < usageLen; u++) {
+                    if (usages[u] == 0x42) { // Tip Switch
+                        tipDown = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!tipDown) {
+                continue;
+            }
+
+            ULONG rawX = 0, rawY = 0, contactId = slot.linkCollection;
+            if (HidP_GetUsageValue(HidP_Input, 0x01, slot.linkCollection, 0x30, &rawX, preparsed, report, reportSize) != HIDP_STATUS_SUCCESS ||
+                HidP_GetUsageValue(HidP_Input, 0x01, slot.linkCollection, 0x31, &rawY, preparsed, report, reportSize) != HIDP_STATUS_SUCCESS) {
+                continue;
+            }
+            HidP_GetUsageValue(HidP_Input, 0x0D, slot.linkCollection, 0x51, &contactId, preparsed, report, reportSize);
+
+            float normX = static_cast<float>(static_cast<LONG>(rawX) - slot.minX) / static_cast<float>(slot.maxX - slot.minX);
+            float normY = static_cast<float>(static_cast<LONG>(rawY) - slot.minY) / static_cast<float>(slot.maxY - slot.minY);
+            activeContacts.append({ static_cast<uint32_t>(contactId), normX, normY });
+        }
+
+        processRawContacts(activeContacts);
+    }
+
+    return true;
+#else
+    Q_UNUSED(event);
+    Q_UNUSED(window);
+    return false;
+#endif
+}
+
 bool TouchpadGestureHandler::handleMultiGestureEvent(const SDL_MultiGestureEvent* event, SDL_Window* window)
 {
     if (!m_Enabled || event == nullptr || !hasInputFocus(window)) {
@@ -153,7 +497,7 @@ bool TouchpadGestureHandler::handleMultiGestureEvent(const SDL_MultiGestureEvent
         return false;
     }
 
-    // 2-finger pinch zoom: accumulate dDist and emit Ctrl + vertical scroll pulses
+    // 2-finger pinch zoom (Linux / macOS SDL_MULTIGESTURE fallback)
     if (event->numFingers == 2 && !m_ThreeFingerTracking && !m_AltTabActive) {
         m_PinchAccumDist += event->dDist;
 
@@ -229,16 +573,13 @@ bool TouchpadGestureHandler::handleTouchFingerEvent(const SDL_TouchFingerEvent* 
                 if (absDy > absDx && absDy >= kSwipeTriggerThreshold) {
                     m_SwipeTriggered = true;
                     if (dy < 0.0f) {
-                        // 3-finger swipe up -> Win + Tab (Task View)
                         sendAtomicKeyCombo(MODIFIER_META, kVkLWin, kVkTab);
                     }
                     else {
-                        // 3-finger swipe down -> Win + D (Show Desktop)
                         sendAtomicKeyCombo(MODIFIER_META, kVkLWin, kVkD);
                     }
                 }
                 else if (absDx >= absDy && absDx >= kSwipeTriggerThreshold) {
-                    // 3-finger swipe left/right -> Alt + Tab (keep Alt held until fingers lift)
                     m_SwipeTriggered = true;
                     m_AltTabActive = true;
                     m_AltTabAnchorX = cx;
@@ -254,7 +595,6 @@ bool TouchpadGestureHandler::handleTouchFingerEvent(const SDL_TouchFingerEvent* 
             m_PinchAccumDist = 0.0f;
         }
         if (m_ActiveFingers.isEmpty()) {
-            // All fingers lifted: release any held modifiers (e.g. Alt from Alt+Tab) and reset cycle
             bool wasConsumed = m_ConsumedCurrentTouchCycle || m_ThreeFingerTracking;
             resetAndReleaseModifiers();
             return wasConsumed;

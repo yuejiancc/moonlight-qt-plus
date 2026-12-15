@@ -547,8 +547,11 @@ void QuickMenu::renderPanel()
     drawStepperRow(streamCard.y + 56, "Refresh Rate",
                    QString("%1 FPS").arg(m_PendingFps),
                    ActionFpsPrev, ActionFpsNext);
-    drawStepperRow(streamCard.y + 84, "Bitrate",
-                   QString("%1 Mbps").arg(m_PendingBitrateKbps / 1000.0, 0, 'f', m_PendingBitrateKbps % 1000 == 0 ? 0 : 1),
+    QString bitrateLabel = QString("%1 Mbps").arg(m_PendingBitrateKbps / 1000.0, 0, 'f', m_PendingBitrateKbps % 1000 == 0 ? 0 : 1);
+    int liveBitrateState = Session::get() ? Session::get()->getLiveBitrateState() : 0;
+    QString bitrateTitle = (liveBitrateState == 1) ? "Bitrate (Live)" : "Bitrate";
+    drawStepperRow(streamCard.y + 84, bitrateTitle,
+                   bitrateLabel,
                    ActionBitratePrev, ActionBitrateNext);
 
     // HDR + YUV444 + Apply & Reconnect row
@@ -921,7 +924,10 @@ void QuickMenu::stepBitrate(int delta)
     }
 
     m_PendingBitrateKbps = std::clamp(m_PendingBitrateKbps + delta * stepKbps, 2000, maxKbps);
-    m_StreamSettingsDirty = true;
+    if (Session::get() != nullptr) {
+        // Apply live bitrate adjustment without disconnecting the stream
+        Session::get()->setLiveBitrate(m_PendingBitrateKbps);
+    }
     renderPanel();
 }
 

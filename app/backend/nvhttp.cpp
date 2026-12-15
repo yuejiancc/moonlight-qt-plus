@@ -280,6 +280,25 @@ NvHTTP::quitApp()
     }
 }
 
+bool
+NvHTTP::setLiveBitrate(int bitrateKbps)
+{
+    try {
+        QString response =
+                openConnectionToString(m_BaseUrlHttps,
+                                       "bitrate",
+                                       "bitrate=" + QString::number(bitrateKbps),
+                                       2000,
+                                       NvLogLevel::NVLL_ERROR);
+        verifyResponseStatus(response);
+        qInfo() << "Live bitrate updated on host to" << bitrateKbps << "kbps";
+        return true;
+    } catch (const std::exception& e) {
+        qInfo() << "Host does not support live /bitrate endpoint or request failed:" << e.what();
+        return false;
+    }
+}
+
 QVector<NvDisplayMode>
 NvHTTP::getDisplayModeList(QString serverInfo)
 {

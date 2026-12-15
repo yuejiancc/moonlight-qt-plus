@@ -2,6 +2,12 @@
 
 All notable changes to **Moonlight Qt Plus (`moonlight-qt-plus`)** are documented in this file.
 
+## [v6.2.2] - 2026-12-15
+
+### Fixed & Improved
+- **Windows Precision Touchpad Gesture Capture**: Implemented native Win32 Raw Input HID (`HID_USAGE_PAGE_DIGITIZER` / `HID_USAGE_DIGITIZER_TOUCH_PAD`) parsing in `TouchpadGestureHandler` so 2-finger pinch zoom (`Ctrl + Scroll`) and 3-finger swipes (`Win+Tab`, `Win+D`, continuous `Alt+Tab`) work reliably on Windows 10/11 laptops without relying on SDL touch fallback. Also suppresses redundant OS-synthesized mouse/wheel events during active multi-finger gestures.
+- **Live Non-Disconnecting Bitrate Adjustment**: Adjusting Bitrate (`<` / `>`) in the floating Quick Control Panel now sends an asynchronous live `/bitrate` update to compatible hosts (Foundation Sunshine / Moonlight V+ compatible hosts) and saves preferences immediately **without disconnecting or reconnecting the stream**.
+
 ## [v6.2.1] - 2026-12-15
 
 Initial stable release of **Moonlight Qt Plus** (`6.2.1 (based on Moonlight 6.2.0)`).

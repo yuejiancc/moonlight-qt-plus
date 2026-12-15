@@ -568,6 +568,7 @@ Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *prefere
       m_AudioMuted(false),
       m_AudioVolume(m_Preferences->audioVolume),
       m_UserAudioMuted(m_Preferences->audioMuted),
+      m_LiveBitrateState(0),
       m_TransientOverlayExpireTime(0),
       m_QtWindow(nullptr),
       m_UnexpectedTermination(true), // Failure prior to streaming is unexpected
@@ -629,6 +630,29 @@ void Session::toggleUserAudioMute()
     bool nextMuted = !m_UserAudioMuted.load();
     setUserAudioMuted(nextMuted);
     showTransientOverlay(nextMuted ? QString("Audio: Muted") : QString("Audio: %1%").arg(m_AudioVolume.load()));
+}
+
+void Session::setLiveBitrate(int bitrateKbps)
+{
+    if (m_Preferences != nullptr) {
+        m_Preferences->bitrateKbps = bitrateKbps;
+        m_Preferences->save();
+    }
+    m_StreamConfig.bitrate = bitrateKbps;
+    m_LiveBitrateState.store(0);
+
+    NvComputer* computer = m_Computer;
+    if (computer == nullptr) {
+        return;
+    }
+
+    QThreadPool::globalInstance()->start([this, computer, bitrateKbps]() {
+        NvHTTP http(computer);
+        bool ok = http.setLiveBitrate(bitrateKbps);
+        if (Session::get() == this) {
+            m_LiveBitrateState.store(ok ? 1 : 2);
+        }
+    });
 }
 
 void Session::showTransientOverlay(const QString& text, Uint32 durationMs)
@@ -2419,6 +2443,9 @@ void Session::exec()
             break;
         case SDL_MULTIGESTURE:
             m_InputHandler->handleMultiGestureEvent(&event.mgesture);
+            break;
+        case SDL_SYSWMEVENT:
+            m_InputHandler->handleSysWMEvent(&event.syswm);
             break;
         case SDL_DISPLAYEVENT:
             switch (event.display.event) {

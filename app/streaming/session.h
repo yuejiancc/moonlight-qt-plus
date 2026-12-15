@@ -153,6 +153,13 @@ public:
 
     void toggleUserAudioMute();
 
+    void setLiveBitrate(int bitrateKbps);
+
+    int getLiveBitrateState() const
+    {
+        return m_LiveBitrateState.load();
+    }
+
     void showTransientOverlay(const QString& text, Uint32 durationMs = 2000);
 
     void flushWindowEvents();
@@ -291,6 +298,7 @@ private:
     bool m_AudioMuted;
     std::atomic<int> m_AudioVolume;
     std::atomic<bool> m_UserAudioMuted;
+    std::atomic<int> m_LiveBitrateState; // 0=idle, 1=live applied, 2=saved (host unsupported)
     Uint32 m_TransientOverlayExpireTime;
     Uint32 m_FullScreenFlag;
     QQuickWindow* m_QtWindow;

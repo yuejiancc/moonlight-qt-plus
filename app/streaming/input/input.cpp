@@ -312,6 +312,7 @@ SdlInputHandler::~SdlInputHandler()
 void SdlInputHandler::setWindow(SDL_Window *window)
 {
     m_Window = window;
+    m_TouchpadGestureHandler.attachWindow(window);
 }
 
 void SdlInputHandler::notifyFocusLost()
@@ -482,4 +483,9 @@ void SdlInputHandler::handleTouchFingerEvent(SDL_TouchFingerEvent* event)
 void SdlInputHandler::handleMultiGestureEvent(SDL_MultiGestureEvent* event)
 {
     m_TouchpadGestureHandler.handleMultiGestureEvent(event, m_Window);
+}
+
+void SdlInputHandler::handleSysWMEvent(SDL_SysWMEvent* event)
+{
+    m_TouchpadGestureHandler.handleSysWMEvent(event, m_Window);
 }

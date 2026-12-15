@@ -137,6 +137,8 @@ public:
 
     void handleMultiGestureEvent(SDL_MultiGestureEvent* event);
 
+    void handleSysWMEvent(SDL_SysWMEvent* event);
+
     int getAttachedGamepadMask();
 
     void raiseAllKeys();
