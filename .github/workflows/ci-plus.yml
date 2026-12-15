@@ -230,4 +230,3 @@ jobs:
           files: release-assets/*
           prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
-          generate_release_notes: false
