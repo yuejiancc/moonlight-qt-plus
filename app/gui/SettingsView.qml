@@ -1543,6 +1543,30 @@ Flickable {
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("Allows Moonlight to capture gamepad inputs even if it's not the current window in focus")
                 }
+
+                CheckBox {
+                    id: forwardTouchpadGesturesCheck
+                    width: parent.width
+                    text: settingsPage.t("转发触控板手势至远程主机 (Forward touchpad gestures)",
+                                         qsTr("Forward touchpad gestures to remote host"))
+                    font.pointSize: 12
+                    visible: SystemProperties.hasDesktopEnvironment
+                    checked: StreamingPreferences.forwardTouchpadGestures
+                    onCheckedChanged: {
+                        StreamingPreferences.forwardTouchpadGestures = checked
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    visible: SystemProperties.hasDesktopEnvironment
+                    leftPadding: 34
+                    text: settingsPage.t("提示：在 Windows 控制端使用三指/四指手势前，建议先在本地系统触控板设置中将三指/四指手势设为‘无’，避免本地系统抢先响应。",
+                                         qsTr("Tip: Before using 3-finger/4-finger gestures on Windows, set 3-finger/4-finger touchpad gestures to 'Nothing' in Windows Settings to prevent the local OS from intercepting them."))
+                    font.pointSize: 9
+                    color: "#B0BEC5"
+                    wrapMode: Text.Wrap
+                }
             }
         }
 

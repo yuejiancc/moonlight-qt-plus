@@ -3,6 +3,7 @@
 #include "settings/streamingpreferences.h"
 #include "backend/computermanager.h"
 #include "quickmenu.h"
+#include "touchpadgesture.h"
 
 #include "SDL_compat.h"
 
@@ -134,6 +135,8 @@ public:
 
     void handleTouchFingerEvent(SDL_TouchFingerEvent* event);
 
+    void handleMultiGestureEvent(SDL_MultiGestureEvent* event);
+
     int getAttachedGamepadMask();
 
     void raiseAllKeys();
@@ -262,6 +265,7 @@ private:
     StreamingPreferences::CaptureSysKeysMode m_CaptureSystemKeysMode;
     StreamingPreferences::HotkeyModifier m_HotkeyModifier;
     QuickMenu m_QuickMenu;
+    TouchpadGestureHandler m_TouchpadGestureHandler;
     int m_MouseCursorCapturedVisibilityState;
 
     struct {

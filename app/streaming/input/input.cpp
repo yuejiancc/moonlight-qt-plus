@@ -22,6 +22,7 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
       m_CaptureSystemKeysMode(prefs.captureSysKeysMode),
       m_HotkeyModifier(prefs.hotkeyModifier),
       m_QuickMenu(this),
+      m_TouchpadGestureHandler(prefs.forwardTouchpadGestures),
       m_MouseCursorCapturedVisibilityState(SDL_DISABLE),
       m_LongPressTimer(0),
       m_StreamWidth(streamWidth),
@@ -315,6 +316,8 @@ void SdlInputHandler::setWindow(SDL_Window *window)
 
 void SdlInputHandler::notifyFocusLost()
 {
+    m_TouchpadGestureHandler.resetAndReleaseModifiers();
+
     // Release mouse cursor when another window is activated (e.g. by using ALT+TAB).
     // This lets user to interact with our window's title bar and with the buttons in it.
     // Doing this while the window is full-screen breaks the transition out of FS
@@ -449,6 +452,10 @@ void SdlInputHandler::setCaptureActive(bool active)
 
 void SdlInputHandler::handleTouchFingerEvent(SDL_TouchFingerEvent* event)
 {
+    if (m_TouchpadGestureHandler.handleTouchFingerEvent(event, m_Window)) {
+        return;
+    }
+
 #if SDL_VERSION_ATLEAST(2, 0, 10)
     if (SDL_GetTouchDeviceType(event->touchId) != SDL_TOUCH_DEVICE_DIRECT) {
         // Ignore anything that isn't a touchscreen. We may get callbacks
@@ -470,4 +477,9 @@ void SdlInputHandler::handleTouchFingerEvent(SDL_TouchFingerEvent* event)
     else {
         handleRelativeFingerEvent(event);
     }
+}
+
+void SdlInputHandler::handleMultiGestureEvent(SDL_MultiGestureEvent* event)
+{
+    m_TouchpadGestureHandler.handleMultiGestureEvent(event, m_Window);
 }

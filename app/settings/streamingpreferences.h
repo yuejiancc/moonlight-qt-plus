@@ -173,6 +173,7 @@ public:
     Q_PROPERTY(bool topStatusBar MEMBER topStatusBar NOTIFY topStatusBarChanged)
     Q_PROPERTY(bool showFloatingBall MEMBER showFloatingBall NOTIFY showFloatingBallChanged)
     Q_PROPERTY(bool showPlusBadge MEMBER showPlusBadge NOTIFY showPlusBadgeChanged)
+    Q_PROPERTY(bool forwardTouchpadGestures MEMBER forwardTouchpadGestures NOTIFY forwardTouchpadGesturesChanged)
     Q_PROPERTY(bool requestVirtualDisplay MEMBER requestVirtualDisplay NOTIFY requestVirtualDisplayChanged)
     Q_PROPERTY(HotkeyModifier hotkeyModifier MEMBER hotkeyModifier NOTIFY hotkeysChanged)
     Q_PROPERTY(QString hotkeyQuickMenu MEMBER hotkeyQuickMenu NOTIFY hotkeysChanged)
@@ -244,6 +245,7 @@ public:
     bool topStatusBar;
     bool showFloatingBall;
     bool showPlusBadge;
+    bool forwardTouchpadGestures;
     bool requestVirtualDisplay;
     HotkeyModifier hotkeyModifier;
     QString hotkeyQuickMenu;
@@ -302,6 +304,7 @@ signals:
     void topStatusBarChanged();
     void showFloatingBallChanged();
     void showPlusBadgeChanged();
+    void forwardTouchpadGesturesChanged();
     void requestVirtualDisplayChanged();
     void hotkeysChanged();
     void activeProfileChanged();

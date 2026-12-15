@@ -2417,6 +2417,9 @@ void Session::exec()
         case SDL_FINGERUP:
             m_InputHandler->handleTouchFingerEvent(&event.tfinger);
             break;
+        case SDL_MULTIGESTURE:
+            m_InputHandler->handleMultiGestureEvent(&event.mgesture);
+            break;
         case SDL_DISPLAYEVENT:
             switch (event.display.event) {
             case SDL_DISPLAYEVENT_CONNECTED:

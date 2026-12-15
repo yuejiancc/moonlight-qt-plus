@@ -1,6 +1,7 @@
 **Moonlight Plus ${TAG}** (based on upstream Moonlight PC v6.2.0)
 
 New features:
+* Added **Touchpad Multi-Finger Gesture Forwarding** (`forwardTouchpadGestures`, optional in Input Settings): 2-finger pinch zoom (`Ctrl + Scroll`) and 3-finger swipes (`Win+Tab` Task View, `Win+D` Show Desktop, continuous `Alt+Tab` window switching) with stuck-key modifier protection
 * Added **Moonlight V+ style Top Compact Status Bar** (top-center frosted pill displaying `Resolution@FPS`, `Codec/HDR`, `Rx/Rd FPS`, packet drop `%`, live `MB/s` bandwidth, `RTT ± jitter`, decode & host processing latency, and battery/volume — toggleable in Settings & Quick Menu `Stats HUD`)
 * Added bottom-right **Moonlight Plus** floating version badge in main UI (toggleable in Settings) and full Chinese localization for all Moonlight Plus settings & App Library enhancements
 * Added **draggable Floating Action Ball (`M+`)** and **draggable frosted dark-glass Quick Control Panel** in-stream (drag ball or panel header anywhere on screen, with full mouse click/hover/drag support, keyboard & gamepad navigation, and auto mouse-capture release/restore)
