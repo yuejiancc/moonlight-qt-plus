@@ -2,6 +2,8 @@
 
 #include <QObject>
 #include <QQmlEngine>
+#include <QSettings>
+#include <QStringList>
 
 class StreamingPreferences : public QObject
 {
@@ -118,6 +120,14 @@ public:
     };
     Q_ENUM(CaptureSysKeysMode);
 
+    enum HotkeyModifier
+    {
+        HM_CTRL_ALT_SHIFT,
+        HM_CTRL_ALT,
+        HM_ALT_SHIFT,
+    };
+    Q_ENUM(HotkeyModifier);
+
     Q_PROPERTY(int width MEMBER width NOTIFY displayModeChanged)
     Q_PROPERTY(int height MEMBER height NOTIFY displayModeChanged)
     Q_PROPERTY(int fps MEMBER fps NOTIFY displayModeChanged)
@@ -156,8 +166,33 @@ public:
     Q_PROPERTY(bool keepAwake MEMBER keepAwake NOTIFY keepAwakeChanged)
     Q_PROPERTY(CaptureSysKeysMode captureSysKeysMode MEMBER captureSysKeysMode NOTIFY captureSysKeysModeChanged)
     Q_PROPERTY(Language language MEMBER language NOTIFY languageChanged);
+    Q_PROPERTY(int audioVolume MEMBER audioVolume NOTIFY audioVolumeChanged)
+    Q_PROPERTY(bool audioMuted MEMBER audioMuted NOTIFY audioMutedChanged)
+    Q_PROPERTY(QString audioDevice MEMBER audioDevice NOTIFY audioDeviceChanged)
+    Q_PROPERTY(bool enhancedPerfOverlay MEMBER enhancedPerfOverlay NOTIFY enhancedPerfOverlayChanged)
+    Q_PROPERTY(bool requestVirtualDisplay MEMBER requestVirtualDisplay NOTIFY requestVirtualDisplayChanged)
+    Q_PROPERTY(HotkeyModifier hotkeyModifier MEMBER hotkeyModifier NOTIFY hotkeysChanged)
+    Q_PROPERTY(QString hotkeyQuickMenu MEMBER hotkeyQuickMenu NOTIFY hotkeysChanged)
+    Q_PROPERTY(QString hotkeyToggleMute MEMBER hotkeyToggleMute NOTIFY hotkeysChanged)
+    Q_PROPERTY(QString hotkeyVolumeUp MEMBER hotkeyVolumeUp NOTIFY hotkeysChanged)
+    Q_PROPERTY(QString hotkeyVolumeDown MEMBER hotkeyVolumeDown NOTIFY hotkeysChanged)
+    Q_PROPERTY(QString hotkeyScreenshot MEMBER hotkeyScreenshot NOTIFY hotkeysChanged)
+    Q_PROPERTY(QString hotkeyQuit MEMBER hotkeyQuit NOTIFY hotkeysChanged)
+    Q_PROPERTY(QString hotkeyToggleFullScreen MEMBER hotkeyToggleFullScreen NOTIFY hotkeysChanged)
+    Q_PROPERTY(QString hotkeyToggleStats MEMBER hotkeyToggleStats NOTIFY hotkeysChanged)
+    Q_PROPERTY(QString hotkeyToggleMouseMode MEMBER hotkeyToggleMouseMode NOTIFY hotkeysChanged)
+    Q_PROPERTY(QString hotkeyPasteText MEMBER hotkeyPasteText NOTIFY hotkeysChanged)
+    Q_PROPERTY(QString activeProfile MEMBER activeProfile NOTIFY activeProfileChanged)
 
     Q_INVOKABLE bool retranslate();
+    Q_INVOKABLE QStringList getAudioOutputDevices();
+    Q_INVOKABLE QStringList getProfileNames();
+    Q_INVOKABLE bool saveProfile(const QString& name);
+    Q_INVOKABLE bool loadProfile(const QString& name);
+    Q_INVOKABLE bool deleteProfile(const QString& name);
+    Q_INVOKABLE void applyPreset(const QString& presetId);
+    Q_INVOKABLE QString getHostProfile(const QString& hostUuid);
+    Q_INVOKABLE void setHostProfile(const QString& hostUuid, const QString& profileName);
 
     // Directly accessible members for preferences
     int width;
@@ -199,6 +234,23 @@ public:
     Language language;
     CaptureSysKeysMode captureSysKeysMode;
     RendererSelection rendererSelection;
+    int audioVolume;
+    bool audioMuted;
+    QString audioDevice;
+    bool enhancedPerfOverlay;
+    bool requestVirtualDisplay;
+    HotkeyModifier hotkeyModifier;
+    QString hotkeyQuickMenu;
+    QString hotkeyToggleMute;
+    QString hotkeyVolumeUp;
+    QString hotkeyVolumeDown;
+    QString hotkeyScreenshot;
+    QString hotkeyQuit;
+    QString hotkeyToggleFullScreen;
+    QString hotkeyToggleStats;
+    QString hotkeyToggleMouseMode;
+    QString hotkeyPasteText;
+    QString activeProfile;
 
 signals:
     void displayModeChanged();
@@ -237,9 +289,21 @@ signals:
     void keepAwakeChanged();
     void languageChanged();
     void rendererSelectionChanged();
+    void audioVolumeChanged();
+    void audioMutedChanged();
+    void audioDeviceChanged();
+    void enhancedPerfOverlayChanged();
+    void requestVirtualDisplayChanged();
+    void hotkeysChanged();
+    void activeProfileChanged();
+    void profilesListChanged();
 
 private:
     explicit StreamingPreferences(QQmlEngine *qmlEngine);
+
+    void loadFromSettings(QSettings& settings);
+    void saveToSettings(QSettings& settings) const;
+    void emitAllChanged();
 
     QString getSuffixFromLanguage(Language lang);
 

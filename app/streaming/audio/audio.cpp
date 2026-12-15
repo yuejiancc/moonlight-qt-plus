@@ -186,7 +186,7 @@ void Session::arDecodeAndPlaySample(char* sampleData, int sampleLength)
     s_ActiveSession->m_AudioSampleCount++;
 
     // If audio is muted, don't decode or play the audio
-    if (s_ActiveSession->m_AudioMuted) {
+    if (s_ActiveSession->m_AudioMuted || s_ActiveSession->m_UserAudioMuted.load()) {
         return;
     }
 
@@ -220,6 +220,30 @@ void Session::arDecodeAndPlaySample(char* sampleData, int sampleLength)
         if (samplesDecoded > 0) {
             SDL_assert(desiredBufferSize >= frameSize * samplesDecoded);
             desiredBufferSize = frameSize * samplesDecoded;
+
+            int volumePercent = s_ActiveSession->m_AudioVolume.load();
+            if (volumePercent != 100) {
+                float gain = volumePercent / 100.0f;
+                int totalSamples = samplesDecoded * s_ActiveSession->m_ActiveAudioConfig.channelCount;
+                if (s_ActiveSession->m_AudioRenderer->getAudioBufferFormat() == IAudioRenderer::AudioFormat::Float32NE) {
+                    float* fbuf = static_cast<float*>(buffer);
+                    for (int i = 0; i < totalSamples; i++) {
+                        float v = fbuf[i] * gain;
+                        if (v > 1.0f) v = 1.0f;
+                        else if (v < -1.0f) v = -1.0f;
+                        fbuf[i] = v;
+                    }
+                }
+                else {
+                    short* sbuf = static_cast<short*>(buffer);
+                    for (int i = 0; i < totalSamples; i++) {
+                        int v = static_cast<int>(sbuf[i] * gain);
+                        if (v > 32767) v = 32767;
+                        else if (v < -32768) v = -32768;
+                        sbuf[i] = static_cast<short>(v);
+                    }
+                }
+            }
         }
         else {
             desiredBufferSize = 0;

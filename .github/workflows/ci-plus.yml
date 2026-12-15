@@ -1,0 +1,184 @@
+---
+name: Moonlight Plus CI & Release
+
+permissions:
+  contents: write
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+    inputs:
+      build_linux:
+        description: 'Also build and smoke-test Linux (Ubuntu 24.04)'
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: ci-plus-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      ci_version: ${{ steps.version.outputs.ci_version }}
+    steps:
+      - name: Determine CI version
+        id: version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            CI_VERSION="${GITHUB_REF#refs/tags/}"
+          else
+            CI_VERSION="$(echo ${GITHUB_SHA} | cut -c1-7)"
+          fi
+          echo "ci_version=${CI_VERSION}" >> "${GITHUB_OUTPUT}"
+
+  build-and-test-windows:
+    needs: setup
+    runs-on: windows-latest
+    env:
+      CI_VERSION: ${{ needs.setup.outputs.ci_version }}
+      QT_VERSION: '6.8.3'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+          fetch-depth: 1
+
+      - name: Cache Windows prebuilt dependencies
+        id: cache-deps
+        uses: actions/cache@v4
+        with:
+          path: libs/windows
+          key: win-deps-${{ hashFiles('setup-deps.ps1') }}
+
+      - name: Download Windows dependencies
+        if: steps.cache-deps.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File ./setup-deps.ps1
+
+      - name: Install Qt (Windows MSVC x64)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          cache: true
+          set-env: false
+          add-tools-to-path: false
+
+      - name: Build Windows x64 Release
+        shell: cmd
+        env:
+          QT_PATH: ${{ runner.workspace }}\Qt\${{ env.QT_VERSION }}\msvc2022_64\bin
+          CL: /MP
+        run: |
+          set "PATH=%QT_PATH%;%PATH%"
+          scripts\build-arch.bat Release x64
+
+      - name: Automated Smoke Tests (Windows)
+        shell: pwsh
+        run: |
+          $deployDir = "build\deploy-x64-release"
+          $exe = Join-Path $deployDir "Moonlight.exe"
+
+          if (-not (Test-Path $exe)) {
+            throw "Build output missing: $exe"
+          }
+
+          # 1. Verify critical runtime DLLs are deployed
+          $requiredPatterns = @("Qt6Core.dll", "Qt6Quick.dll", "SDL2.dll", "SDL2_ttf.dll", "avcodec-*.dll")
+          foreach ($pat in $requiredPatterns) {
+            if (-not (Get-ChildItem -Path $deployDir -Filter $pat -ErrorAction SilentlyContinue)) {
+              throw "Required runtime DLL matching '$pat' not found in $deployDir"
+            }
+          }
+          Write-Host "Runtime DLL check passed."
+
+          # 2. Launch smoke test (verify no immediate crash / missing symbol / QML load error)
+          $proc = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 4
+          if ($proc.HasExited) {
+            throw "Moonlight.exe exited prematurely with code $($proc.ExitCode)"
+          }
+          Stop-Process -Id $proc.Id -Force
+          Write-Host "GUI launch smoke test passed."
+
+      - name: Package Portable ZIP
+        shell: pwsh
+        run: |
+          $zipName = "Moonlight-Plus-Windows-x64-$env:CI_VERSION.zip"
+          Compress-Archive -Path "build\deploy-x64-release\*" -DestinationPath "build\$zipName" -Force
+          Write-Host "Packaged build\$zipName"
+
+      - name: Upload Windows Portable Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Moonlight-Plus-Windows-x64-${{ env.CI_VERSION }}
+          path: build/Moonlight-Plus-Windows-x64-*.zip
+          if-no-files-found: error
+
+  build-and-test-linux:
+    needs: setup
+    if: github.event_name != 'workflow_dispatch' || inputs.build_linux
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: 'recursive'
+          fetch-depth: 1
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config \
+            libegl1-mesa-dev libgl1-mesa-dev libopus-dev \
+            libsdl2-dev libsdl2-ttf-dev libssl-dev \
+            libavcodec-dev libavformat-dev libswscale-dev \
+            libva-dev libvdpau-dev libxkbcommon-dev \
+            wayland-protocols libdrm-dev libexpat1-dev \
+            qt6-base-dev qt6-declarative-dev libqt6svg6-dev \
+            qt6-wayland qml6-module-qtquick-controls \
+            qml6-module-qtquick-templates qml6-module-qtquick-layouts \
+            qml6-module-qtqml-workerscript qml6-module-qtquick-window \
+            qml6-module-qtquick
+
+      - name: Build Linux Release
+        run: |
+          qmake6 moonlight-qt.pro CONFIG+=release
+          make -j$(nproc) release
+
+      - name: Smoke Test Linux Binary
+        run: |
+          test -x app/moonlight
+          QT_QPA_PLATFORM=offscreen ./app/moonlight --help | head -n 20
+
+  release:
+    needs: [setup, build-and-test-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows Portable Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Moonlight-Plus-Windows-x64-${{ needs.setup.outputs.ci_version }}
+          path: release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true

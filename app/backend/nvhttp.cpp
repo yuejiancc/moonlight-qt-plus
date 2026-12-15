@@ -1,5 +1,6 @@
 #include "nvhttp.h"
 #include "nvcomputer.h"
+#include "settings/streamingpreferences.h"
 #include <Limelight.h>
 
 #include <QCoreApplication>
@@ -244,6 +245,7 @@ NvHTTP::startApp(QString verb,
                                    "&remoteControllersBitmap="+QString::number(gamepadMask)+
                                    "&gcmap="+QString::number(gamepadMask)+
                                    "&gcpersist="+QString::number(persistGameControllersOnDisconnect ? 1 : 0)+
+                                   (StreamingPreferences::get()->requestVirtualDisplay ? "&virtualDisplay=1" : "")+
                                    LiGetLaunchUrlQueryParameters(),
                                    LAUNCH_TIMEOUT_MS);
 

@@ -20,6 +20,7 @@ class AppModel : public QAbstractListModel
         AppIdRole,
         DirectLaunchRole,
         AppCollectorGameRole,
+        FavoriteRole,
     };
 
 public:
@@ -41,6 +42,14 @@ public:
     Q_INVOKABLE void setAppHidden(int appIndex, bool hidden);
 
     Q_INVOKABLE void setAppDirectLaunch(int appIndex, bool directLaunch);
+
+    Q_INVOKABLE void setAppFavorite(int appIndex, bool favorite);
+
+    Q_INVOKABLE void setSearchFilter(const QString& filter);
+
+    Q_INVOKABLE void setFavoritesOnly(bool favoritesOnly);
+
+    Q_INVOKABLE QString getHostUuid() const;
 
     QVariant data(const QModelIndex &index, int role) const override;
 
@@ -69,4 +78,6 @@ private:
     QVector<NvApp> m_VisibleApps, m_AllApps;
     int m_CurrentGameId;
     bool m_ShowHiddenGames;
+    QString m_SearchFilter;
+    bool m_FavoritesOnly = false;
 };

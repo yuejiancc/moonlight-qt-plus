@@ -1,4 +1,5 @@
 #include "sdl.h"
+#include "settings/streamingpreferences.h"
 
 #include <Limelight.h>
 
@@ -37,7 +38,18 @@ bool SdlAudioRenderer::prepareForPlayback(const OPUS_MULTISTREAM_CONFIGURATION* 
                   opusConfig->channelCount *
                   getAudioBufferSampleSize();
 
-    m_AudioDevice = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+    QString preferredDevice = StreamingPreferences::get()->audioDevice;
+    QByteArray preferredDeviceUtf8 = preferredDevice.toUtf8();
+    const char* deviceName = preferredDevice.isEmpty() ? NULL : preferredDeviceUtf8.constData();
+
+    m_AudioDevice = SDL_OpenAudioDevice(deviceName, 0, &want, &have, 0);
+    if (m_AudioDevice == 0 && deviceName != NULL) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                    "Failed to open preferred audio device '%s' (%s), falling back to default",
+                    deviceName,
+                    SDL_GetError());
+        m_AudioDevice = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+    }
     if (m_AudioDevice == 0) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                      "Failed to open audio device: %s",

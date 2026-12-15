@@ -20,6 +20,9 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
       m_FakeMouseCaptureActive(false),
       m_KeyboardCaptureActive(false),
       m_CaptureSystemKeysMode(prefs.captureSysKeysMode),
+      m_HotkeyModifier(prefs.hotkeyModifier),
+      m_QuickMenuOpen(false),
+      m_QuickMenuSelectedIndex(0),
       m_MouseCursorCapturedVisibilityState(SDL_DISABLE),
       m_LongPressTimer(0),
       m_StreamWidth(streamWidth),
@@ -77,10 +80,25 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS4_RUMBLE, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE, "1");
 
+    auto resolveCustomKey = [](const QString& keyStr, SDL_Keycode fallbackKey, SDL_Scancode fallbackScan, SDL_Keycode& outKey, SDL_Scancode& outScan) {
+        QString trimmed = keyStr.trimmed();
+        if (!trimmed.isEmpty()) {
+            SDL_Keycode k = SDL_GetKeyFromName(trimmed.toUtf8().constData());
+            if (k != SDLK_UNKNOWN) {
+                outKey = k;
+                outScan = SDL_GetScancodeFromKey(k);
+                return;
+            }
+        }
+        outKey = fallbackKey;
+        outScan = fallbackScan;
+    };
+
     // Populate special key combo configuration
     m_SpecialKeyCombos[KeyComboQuit].keyCombo = KeyComboQuit;
-    m_SpecialKeyCombos[KeyComboQuit].keyCode = SDLK_q;
-    m_SpecialKeyCombos[KeyComboQuit].scanCode = SDL_SCANCODE_Q;
+    resolveCustomKey(prefs.hotkeyQuit, SDLK_q, SDL_SCANCODE_Q,
+                     m_SpecialKeyCombos[KeyComboQuit].keyCode,
+                     m_SpecialKeyCombos[KeyComboQuit].scanCode);
     m_SpecialKeyCombos[KeyComboQuit].enabled = true;
 
     m_SpecialKeyCombos[KeyComboUngrabInput].keyCombo = KeyComboUngrabInput;
@@ -89,18 +107,21 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
     m_SpecialKeyCombos[KeyComboUngrabInput].enabled = WMUtils::isRunningDesktopEnvironment();
 
     m_SpecialKeyCombos[KeyComboToggleFullScreen].keyCombo = KeyComboToggleFullScreen;
-    m_SpecialKeyCombos[KeyComboToggleFullScreen].keyCode = SDLK_x;
-    m_SpecialKeyCombos[KeyComboToggleFullScreen].scanCode = SDL_SCANCODE_X;
+    resolveCustomKey(prefs.hotkeyToggleFullScreen, SDLK_x, SDL_SCANCODE_X,
+                     m_SpecialKeyCombos[KeyComboToggleFullScreen].keyCode,
+                     m_SpecialKeyCombos[KeyComboToggleFullScreen].scanCode);
     m_SpecialKeyCombos[KeyComboToggleFullScreen].enabled = WMUtils::isRunningDesktopEnvironment();
 
     m_SpecialKeyCombos[KeyComboToggleStatsOverlay].keyCombo = KeyComboToggleStatsOverlay;
-    m_SpecialKeyCombos[KeyComboToggleStatsOverlay].keyCode = SDLK_s;
-    m_SpecialKeyCombos[KeyComboToggleStatsOverlay].scanCode = SDL_SCANCODE_S;
+    resolveCustomKey(prefs.hotkeyToggleStats, SDLK_s, SDL_SCANCODE_S,
+                     m_SpecialKeyCombos[KeyComboToggleStatsOverlay].keyCode,
+                     m_SpecialKeyCombos[KeyComboToggleStatsOverlay].scanCode);
     m_SpecialKeyCombos[KeyComboToggleStatsOverlay].enabled = true;
 
     m_SpecialKeyCombos[KeyComboToggleMouseMode].keyCombo = KeyComboToggleMouseMode;
-    m_SpecialKeyCombos[KeyComboToggleMouseMode].keyCode = SDLK_m;
-    m_SpecialKeyCombos[KeyComboToggleMouseMode].scanCode = SDL_SCANCODE_M;
+    resolveCustomKey(prefs.hotkeyToggleMouseMode, SDLK_m, SDL_SCANCODE_M,
+                     m_SpecialKeyCombos[KeyComboToggleMouseMode].keyCode,
+                     m_SpecialKeyCombos[KeyComboToggleMouseMode].scanCode);
     m_SpecialKeyCombos[KeyComboToggleMouseMode].enabled = true;
 
     m_SpecialKeyCombos[KeyComboToggleCursorHide].keyCombo = KeyComboToggleCursorHide;
@@ -114,8 +135,9 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
     m_SpecialKeyCombos[KeyComboToggleMinimize].enabled = WMUtils::isRunningDesktopEnvironment();
 
     m_SpecialKeyCombos[KeyComboPasteText].keyCombo = KeyComboPasteText;
-    m_SpecialKeyCombos[KeyComboPasteText].keyCode = SDLK_v;
-    m_SpecialKeyCombos[KeyComboPasteText].scanCode = SDL_SCANCODE_V;
+    resolveCustomKey(prefs.hotkeyPasteText, SDLK_v, SDL_SCANCODE_V,
+                     m_SpecialKeyCombos[KeyComboPasteText].keyCode,
+                     m_SpecialKeyCombos[KeyComboPasteText].scanCode);
     m_SpecialKeyCombos[KeyComboPasteText].enabled = true;
 
     m_SpecialKeyCombos[KeyComboTogglePointerRegionLock].keyCombo = KeyComboTogglePointerRegionLock;
@@ -132,6 +154,30 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
     m_SpecialKeyCombos[KeyComboToggleKeyboardGrab].keyCode = SDLK_k;
     m_SpecialKeyCombos[KeyComboToggleKeyboardGrab].scanCode = SDL_SCANCODE_K;
     m_SpecialKeyCombos[KeyComboToggleKeyboardGrab].enabled = WMUtils::isRunningDesktopEnvironment();
+
+    m_SpecialKeyCombos[KeyComboToggleQuickMenu].keyCombo = KeyComboToggleQuickMenu;
+    resolveCustomKey(prefs.hotkeyQuickMenu, SDLK_o, SDL_SCANCODE_O,
+                     m_SpecialKeyCombos[KeyComboToggleQuickMenu].keyCode,
+                     m_SpecialKeyCombos[KeyComboToggleQuickMenu].scanCode);
+    m_SpecialKeyCombos[KeyComboToggleQuickMenu].enabled = true;
+
+    m_SpecialKeyCombos[KeyComboToggleMute].keyCombo = KeyComboToggleMute;
+    resolveCustomKey(prefs.hotkeyToggleMute, SDLK_u, SDL_SCANCODE_U,
+                     m_SpecialKeyCombos[KeyComboToggleMute].keyCode,
+                     m_SpecialKeyCombos[KeyComboToggleMute].scanCode);
+    m_SpecialKeyCombos[KeyComboToggleMute].enabled = true;
+
+    m_SpecialKeyCombos[KeyComboVolumeUp].keyCombo = KeyComboVolumeUp;
+    resolveCustomKey(prefs.hotkeyVolumeUp, SDLK_EQUALS, SDL_SCANCODE_EQUALS,
+                     m_SpecialKeyCombos[KeyComboVolumeUp].keyCode,
+                     m_SpecialKeyCombos[KeyComboVolumeUp].scanCode);
+    m_SpecialKeyCombos[KeyComboVolumeUp].enabled = true;
+
+    m_SpecialKeyCombos[KeyComboVolumeDown].keyCombo = KeyComboVolumeDown;
+    resolveCustomKey(prefs.hotkeyVolumeDown, SDLK_MINUS, SDL_SCANCODE_MINUS,
+                     m_SpecialKeyCombos[KeyComboVolumeDown].keyCode,
+                     m_SpecialKeyCombos[KeyComboVolumeDown].scanCode);
+    m_SpecialKeyCombos[KeyComboVolumeDown].enabled = true;
 
     m_OldIgnoreDevices = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES);
     m_OldIgnoreDevicesExcept = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT);

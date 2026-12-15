@@ -1,5 +1,6 @@
 #include "streamingpreferences.h"
 #include "utils.h"
+#include "SDL_compat.h"
 
 #include <QSettings>
 #include <QTranslator>
@@ -7,6 +8,7 @@
 #include <QLocale>
 #include <QReadWriteLock>
 #include <QtMath>
+#include <QStringList>
 
 #include <QtDebug>
 
@@ -52,6 +54,25 @@
 #define SER_KEEPAWAKE "keepawake"
 #define SER_LANGUAGE "language"
 #define SER_RENDERER "renderer"
+#define SER_AUDIOVOLUME "audiovolume"
+#define SER_AUDIOMUTED "audiomuted"
+#define SER_AUDIODEVICE "audiodevice"
+#define SER_ENHANCEDPERFOVERLAY "enhancedperfoverlay"
+#define SER_REQUESTVIRTUALDISPLAY "requestvirtualdisplay"
+#define SER_HOTKEYMODIFIER "hotkeymodifier"
+#define SER_HK_QUICKMENU "hk_quickmenu"
+#define SER_HK_TOGGLEMUTE "hk_togglemute"
+#define SER_HK_VOLUMEUP "hk_volumeup"
+#define SER_HK_VOLUMEDOWN "hk_volumedown"
+#define SER_HK_SCREENSHOT "hk_screenshot"
+#define SER_HK_QUIT "hk_quit"
+#define SER_HK_FULLSCREEN "hk_fullscreen"
+#define SER_HK_STATS "hk_stats"
+#define SER_HK_MOUSEMODE "hk_mousemode"
+#define SER_HK_PASTE "hk_paste"
+#define SER_ACTIVEPROFILE "activeprofile"
+#define SER_PROFILES_GROUP "profiles"
+#define SER_HOSTPROFILES_GROUP "hostprofiles"
 
 #define CURRENT_DEFAULT_VER 2
 
@@ -105,7 +126,11 @@ StreamingPreferences* StreamingPreferences::get(QQmlEngine *qmlEngine)
 void StreamingPreferences::reload()
 {
     QSettings settings;
+    loadFromSettings(settings);
+}
 
+void StreamingPreferences::loadFromSettings(QSettings& settings)
+{
     int defaultVer = settings.value(SER_DEFAULTVER, 0).toInt();
 
 #ifdef Q_OS_DARWIN
@@ -171,6 +196,24 @@ void StreamingPreferences::reload()
                                                                                                                  : UIDisplayMode::UI_MAXIMIZED)).toInt());
     language = static_cast<Language>(settings.value(SER_LANGUAGE,
                                                     static_cast<int>(Language::LANG_AUTO)).toInt());
+    audioVolume = qBound(0, settings.value(SER_AUDIOVOLUME, 100).toInt(), 200);
+    audioMuted = settings.value(SER_AUDIOMUTED, false).toBool();
+    audioDevice = settings.value(SER_AUDIODEVICE, QString()).toString();
+    enhancedPerfOverlay = settings.value(SER_ENHANCEDPERFOVERLAY, true).toBool();
+    requestVirtualDisplay = settings.value(SER_REQUESTVIRTUALDISPLAY, false).toBool();
+    hotkeyModifier = static_cast<HotkeyModifier>(settings.value(SER_HOTKEYMODIFIER,
+                                                                static_cast<int>(HotkeyModifier::HM_CTRL_ALT_SHIFT)).toInt());
+    hotkeyQuickMenu = settings.value(SER_HK_QUICKMENU, "o").toString().toLower();
+    hotkeyToggleMute = settings.value(SER_HK_TOGGLEMUTE, "u").toString().toLower();
+    hotkeyVolumeUp = settings.value(SER_HK_VOLUMEUP, "=").toString().toLower();
+    hotkeyVolumeDown = settings.value(SER_HK_VOLUMEDOWN, "-").toString().toLower();
+    hotkeyScreenshot = settings.value(SER_HK_SCREENSHOT, "p").toString().toLower();
+    hotkeyQuit = settings.value(SER_HK_QUIT, "q").toString().toLower();
+    hotkeyToggleFullScreen = settings.value(SER_HK_FULLSCREEN, "x").toString().toLower();
+    hotkeyToggleStats = settings.value(SER_HK_STATS, "s").toString().toLower();
+    hotkeyToggleMouseMode = settings.value(SER_HK_MOUSEMODE, "m").toString().toLower();
+    hotkeyPasteText = settings.value(SER_HK_PASTE, "v").toString().toLower();
+    activeProfile = settings.value(SER_ACTIVEPROFILE, "Default").toString();
 
 
     // Perform default settings updates as required based on last default version
@@ -322,7 +365,11 @@ QString StreamingPreferences::getSuffixFromLanguage(StreamingPreferences::Langua
 void StreamingPreferences::save()
 {
     QSettings settings;
+    saveToSettings(settings);
+}
 
+void StreamingPreferences::saveToSettings(QSettings& settings) const
+{
     settings.setValue(SER_WIDTH, width);
     settings.setValue(SER_HEIGHT, height);
     settings.setValue(SER_FPS, fps);
@@ -362,6 +409,277 @@ void StreamingPreferences::save()
     settings.setValue(SER_SWAPFACEBUTTONS, swapFaceButtons);
     settings.setValue(SER_CAPTURESYSKEYS, captureSysKeysMode);
     settings.setValue(SER_KEEPAWAKE, keepAwake);
+    settings.setValue(SER_AUDIOVOLUME, qBound(0, audioVolume, 200));
+    settings.setValue(SER_AUDIOMUTED, audioMuted);
+    settings.setValue(SER_AUDIODEVICE, audioDevice);
+    settings.setValue(SER_ENHANCEDPERFOVERLAY, enhancedPerfOverlay);
+    settings.setValue(SER_REQUESTVIRTUALDISPLAY, requestVirtualDisplay);
+    settings.setValue(SER_HOTKEYMODIFIER, static_cast<int>(hotkeyModifier));
+    settings.setValue(SER_HK_QUICKMENU, hotkeyQuickMenu);
+    settings.setValue(SER_HK_TOGGLEMUTE, hotkeyToggleMute);
+    settings.setValue(SER_HK_VOLUMEUP, hotkeyVolumeUp);
+    settings.setValue(SER_HK_VOLUMEDOWN, hotkeyVolumeDown);
+    settings.setValue(SER_HK_SCREENSHOT, hotkeyScreenshot);
+    settings.setValue(SER_HK_QUIT, hotkeyQuit);
+    settings.setValue(SER_HK_FULLSCREEN, hotkeyToggleFullScreen);
+    settings.setValue(SER_HK_STATS, hotkeyToggleStats);
+    settings.setValue(SER_HK_MOUSEMODE, hotkeyToggleMouseMode);
+    settings.setValue(SER_HK_PASTE, hotkeyPasteText);
+    settings.setValue(SER_ACTIVEPROFILE, activeProfile);
+}
+
+void StreamingPreferences::emitAllChanged()
+{
+    emit displayModeChanged();
+    emit bitrateChanged();
+    emit unlockBitrateChanged();
+    emit autoAdjustBitrateChanged();
+    emit enableVsyncChanged();
+    emit gameOptimizationsChanged();
+    emit playAudioOnHostChanged();
+    emit multiControllerChanged();
+    emit enableMdnsChanged();
+    emit quitAppAfterChanged();
+    emit absoluteMouseModeChanged();
+    emit absoluteTouchModeChanged();
+    emit audioConfigChanged();
+    emit videoCodecConfigChanged();
+    emit enableHdrChanged();
+    emit enableYUV444Changed();
+    emit videoDecoderSelectionChanged();
+    emit uiDisplayModeChanged();
+    emit windowModeChanged();
+    emit framePacingChanged();
+    emit connectionWarningsChanged();
+    emit configurationWarningsChanged();
+    emit richPresenceChanged();
+    emit gamepadMouseChanged();
+    emit detectNetworkBlockingChanged();
+    emit showPerformanceOverlayChanged();
+    emit mouseButtonsChanged();
+    emit muteOnFocusLossChanged();
+    emit backgroundGamepadChanged();
+    emit reverseScrollDirectionChanged();
+    emit swapFaceButtonsChanged();
+    emit captureSysKeysModeChanged();
+    emit keepAwakeChanged();
+    emit rendererSelectionChanged();
+    emit audioVolumeChanged();
+    emit audioMutedChanged();
+    emit audioDeviceChanged();
+    emit enhancedPerfOverlayChanged();
+    emit requestVirtualDisplayChanged();
+    emit hotkeysChanged();
+    emit activeProfileChanged();
+}
+
+QStringList StreamingPreferences::getAudioOutputDevices()
+{
+    QStringList devices;
+    devices.append(QString()); // Empty string = System Default
+
+    bool wasInit = SDL_WasInit(SDL_INIT_AUDIO) != 0;
+    if (!wasInit) {
+        if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
+            return devices;
+        }
+    }
+
+    int count = SDL_GetNumAudioDevices(0);
+    for (int i = 0; i < count; i++) {
+        const char* name = SDL_GetAudioDeviceName(i, 0);
+        if (name != nullptr && name[0] != '\0') {
+            devices.append(QString::fromUtf8(name));
+        }
+    }
+
+    if (!wasInit) {
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    }
+
+    return devices;
+}
+
+QStringList StreamingPreferences::getProfileNames()
+{
+    QSettings settings;
+    settings.beginGroup(SER_PROFILES_GROUP);
+    QStringList names = settings.childGroups();
+    settings.endGroup();
+    names.sort(Qt::CaseInsensitive);
+    if (!names.contains("Default")) {
+        names.prepend("Default");
+    }
+    return names;
+}
+
+bool StreamingPreferences::saveProfile(const QString& name)
+{
+    QString trimmed = name.trimmed();
+    if (trimmed.isEmpty()) {
+        return false;
+    }
+
+    QSettings settings;
+    settings.beginGroup(SER_PROFILES_GROUP);
+    settings.beginGroup(trimmed);
+    saveToSettings(settings);
+    settings.endGroup();
+    settings.endGroup();
+
+    activeProfile = trimmed;
+    save();
+    emit activeProfileChanged();
+    emit profilesListChanged();
+    return true;
+}
+
+bool StreamingPreferences::loadProfile(const QString& name)
+{
+    QString trimmed = name.trimmed();
+    if (trimmed.isEmpty()) {
+        return false;
+    }
+
+    QSettings settings;
+    settings.beginGroup(SER_PROFILES_GROUP);
+    if (!settings.childGroups().contains(trimmed)) {
+        settings.endGroup();
+        if (trimmed == "Default") {
+            activeProfile = "Default";
+            emit activeProfileChanged();
+            return true;
+        }
+        return false;
+    }
+
+    settings.beginGroup(trimmed);
+    loadFromSettings(settings);
+    settings.endGroup();
+    settings.endGroup();
+
+    activeProfile = trimmed;
+    save();
+    emitAllChanged();
+    return true;
+}
+
+bool StreamingPreferences::deleteProfile(const QString& name)
+{
+    QString trimmed = name.trimmed();
+    if (trimmed.isEmpty() || trimmed == "Default") {
+        return false;
+    }
+
+    QSettings settings;
+    settings.beginGroup(SER_PROFILES_GROUP);
+    settings.remove(trimmed);
+    settings.endGroup();
+
+    if (activeProfile == trimmed) {
+        activeProfile = "Default";
+        save();
+        emit activeProfileChanged();
+    }
+    emit profilesListChanged();
+    return true;
+}
+
+void StreamingPreferences::applyPreset(const QString& presetId)
+{
+    if (presetId == "lan_4k_hdr") {
+        width = 3840;
+        height = 2160;
+        fps = 120;
+        bitrateKbps = 150000;
+        unlockBitrate = true;
+        autoAdjustBitrate = false;
+        enableHdr = true;
+        enableYUV444 = false;
+        enableVsync = false;
+        framePacing = false;
+        absoluteMouseMode = false;
+        videoCodecConfig = VCC_AUTO;
+        activeProfile = "Preset: LAN 4K 120Hz HDR";
+    }
+    else if (presetId == "wan_low_latency") {
+        width = 1920;
+        height = 1080;
+        fps = 60;
+        bitrateKbps = 15000;
+        unlockBitrate = false;
+        autoAdjustBitrate = true;
+        enableHdr = false;
+        enableYUV444 = false;
+        enableVsync = true;
+        framePacing = false;
+        videoCodecConfig = VCC_AUTO;
+        activeProfile = "Preset: WAN Low Latency";
+    }
+    else if (presetId == "remote_office") {
+        width = 1920;
+        height = 1080;
+        fps = 60;
+        bitrateKbps = 40000;
+        unlockBitrate = false;
+        autoAdjustBitrate = true;
+        enableHdr = false;
+        enableYUV444 = true;
+        enableVsync = true;
+        framePacing = false;
+        absoluteMouseMode = true;
+        videoCodecConfig = VCC_AUTO;
+        activeProfile = "Preset: Remote Office (YUV 4:4:4)";
+    }
+    else if (presetId == "competitive_fps") {
+        width = 2560;
+        height = 1440;
+        fps = 144;
+        bitrateKbps = 80000;
+        unlockBitrate = false;
+        autoAdjustBitrate = false;
+        enableHdr = false;
+        enableYUV444 = false;
+        enableVsync = false;
+        framePacing = false;
+        absoluteMouseMode = false;
+        videoCodecConfig = VCC_AUTO;
+        activeProfile = "Preset: Competitive 144Hz";
+    }
+    else {
+        return;
+    }
+
+    save();
+    emitAllChanged();
+}
+
+QString StreamingPreferences::getHostProfile(const QString& hostUuid)
+{
+    if (hostUuid.isEmpty()) {
+        return QString();
+    }
+    QSettings settings;
+    settings.beginGroup(SER_HOSTPROFILES_GROUP);
+    QString profile = settings.value(hostUuid, QString()).toString();
+    settings.endGroup();
+    return profile;
+}
+
+void StreamingPreferences::setHostProfile(const QString& hostUuid, const QString& profileName)
+{
+    if (hostUuid.isEmpty()) {
+        return;
+    }
+    QSettings settings;
+    settings.beginGroup(SER_HOSTPROFILES_GROUP);
+    if (profileName.trimmed().isEmpty()) {
+        settings.remove(hostUuid);
+    }
+    else {
+        settings.setValue(hostUuid, profileName.trimmed());
+    }
+    settings.endGroup();
 }
 
 int StreamingPreferences::getDefaultBitrate(int width, int height, int fps, bool yuv444)

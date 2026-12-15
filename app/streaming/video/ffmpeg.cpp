@@ -2150,6 +2150,23 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
             stringifyVideoStats(lastTwoWndStats,
                                 Session::get()->getOverlayManager().getOverlayText(Overlay::OverlayDebug),
                                 Session::get()->getOverlayManager().getOverlayMaxTextLength());
+            if (Session::get()->getPreferences() && Session::get()->getPreferences()->enhancedPerfOverlay) {
+                char* overlayBuf = Session::get()->getOverlayManager().getOverlayText(Overlay::OverlayDebug);
+                int maxLen = Session::get()->getOverlayManager().getOverlayMaxTextLength();
+                size_t curLen = strlen(overlayBuf);
+                int vol = Session::get()->getAudioVolume();
+                bool muted = Session::get()->isUserAudioMuted();
+                QString menuKey = Session::get()->getPreferences()->hotkeyQuickMenu.toUpper();
+                if (menuKey.isEmpty()) {
+                    menuKey = "O";
+                }
+                snprintf(overlayBuf + curLen,
+                         maxLen > (int)curLen ? (size_t)(maxLen - curLen) : 0,
+                         "Audio: %d%%%s | Quick Menu: +%s\n",
+                         vol,
+                         muted ? " (MUTED)" : "",
+                         menuKey.toUtf8().constData());
+            }
             Session::get()->getOverlayManager().setOverlayTextUpdated(Overlay::OverlayDebug);
         }
 

@@ -3,6 +3,7 @@
 #include <QMap>
 #include <QSemaphore>
 #include <QQuickWindow>
+#include <atomic>
 
 #include <Limelight.h>
 #include <opus_multistream.h>
@@ -121,6 +122,31 @@ public:
     {
         return m_OverlayManager;
     }
+
+    StreamingPreferences* getPreferences() const
+    {
+        return m_Preferences;
+    }
+
+    int getAudioVolume() const
+    {
+        return m_AudioVolume.load();
+    }
+
+    void setAudioVolume(int volume);
+
+    void adjustAudioVolume(int delta);
+
+    bool isUserAudioMuted() const
+    {
+        return m_UserAudioMuted.load();
+    }
+
+    void setUserAudioMuted(bool muted);
+
+    void toggleUserAudioMute();
+
+    void showTransientOverlay(const QString& text, Uint32 durationMs = 2000);
 
     void flushWindowEvents();
 
@@ -254,6 +280,9 @@ private:
     IVideoDecoder* m_VideoDecoder;
     SDL_mutex* m_DecoderLock;
     bool m_AudioMuted;
+    std::atomic<int> m_AudioVolume;
+    std::atomic<bool> m_UserAudioMuted;
+    Uint32 m_TransientOverlayExpireTime;
     Uint32 m_FullScreenFlag;
     QQuickWindow* m_QtWindow;
     bool m_UnexpectedTermination;

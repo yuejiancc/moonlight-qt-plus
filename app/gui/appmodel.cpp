@@ -1,5 +1,6 @@
 #include "appmodel.h"
 
+#include <algorithm>
 #include <utility>
 
 AppModel::AppModel(QObject *parent)
@@ -95,6 +96,8 @@ QVariant AppModel::data(const QModelIndex &index, int role) const
         return app.directLaunch;
     case AppCollectorGameRole:
         return app.isAppCollectorGame;
+    case FavoriteRole:
+        return app.favorite;
     default:
         return QVariant();
     }
@@ -111,6 +114,7 @@ QHash<int, QByteArray> AppModel::roleNames() const
     names[AppIdRole] = "appid";
     names[DirectLaunchRole] = "directLaunch";
     names[AppCollectorGameRole] = "appCollectorGame";
+    names[FavoriteRole] = "favorite";
 
     return names;
 }
@@ -134,15 +138,30 @@ bool AppModel::isAppCurrentlyVisible(const NvApp& app)
 QVector<NvApp> AppModel::getVisibleApps(const QVector<NvApp>& appList)
 {
     QVector<NvApp> visibleApps;
+    QString filterLower = m_SearchFilter.trimmed().toLower();
 
     for (const NvApp& app : appList) {
         // Don't immediately hide games that were previously visible. This
         // allows users to easily uncheck the "Hide App" checkbox if they
         // check it by mistake.
-        if (m_ShowHiddenGames || !app.hidden || isAppCurrentlyVisible(app)) {
-            visibleApps.append(app);
+        if (!(m_ShowHiddenGames || !app.hidden || isAppCurrentlyVisible(app))) {
+            continue;
         }
+        if (m_FavoritesOnly && !app.favorite) {
+            continue;
+        }
+        if (!filterLower.isEmpty() && !app.name.toLower().contains(filterLower)) {
+            continue;
+        }
+        visibleApps.append(app);
     }
+
+    std::stable_sort(visibleApps.begin(), visibleApps.end(), [](const NvApp& a, const NvApp& b) {
+        if (a.favorite != b.favorite) {
+            return a.favorite > b.favorite;
+        }
+        return a.name.toLower() < b.name.toLower();
+    });
 
     return visibleApps;
 }
@@ -153,58 +172,58 @@ void AppModel::updateAppList(QVector<NvApp> newList)
 
     QVector<NvApp> newVisibleList = getVisibleApps(newList);
 
-    // Process removals and updates first
-    for (int i = 0; i < m_VisibleApps.count(); i++) {
-        const NvApp& existingApp = m_VisibleApps.at(i);
+    if (newVisibleList == m_VisibleApps) {
+        return;
+    }
 
-        bool found = false;
-        for (const NvApp& newApp : std::as_const(newVisibleList)) {
-            if (existingApp.id == newApp.id) {
-                // If the data changed, update it in our list
-                if (existingApp != newApp) {
-                    m_VisibleApps.replace(i, newApp);
-                    emit dataChanged(createIndex(i, 0), createIndex(i, 0));
-                }
+    beginResetModel();
+    m_VisibleApps = std::move(newVisibleList);
+    endResetModel();
+}
 
-                found = true;
+void AppModel::setAppFavorite(int appIndex, bool favorite)
+{
+    if (appIndex < 0 || appIndex >= m_VisibleApps.count()) {
+        return;
+    }
+    int appId = m_VisibleApps.at(appIndex).id;
+
+    {
+        QWriteLocker lock(&m_Computer->lock);
+
+        for (NvApp& app : m_Computer->appList) {
+            if (app.id == appId) {
+                app.favorite = favorite;
                 break;
             }
-        }
-
-        if (!found) {
-            beginRemoveRows(QModelIndex(), i, i);
-            m_VisibleApps.removeAt(i);
-            endRemoveRows();
-            i--;
         }
     }
 
-    // Process additions now
-    for (const NvApp& newApp : std::as_const(newVisibleList)) {
-        int insertionIndex = m_VisibleApps.size();
-        bool found = false;
+    m_ComputerManager->clientSideAttributeUpdated(m_Computer);
+    updateAppList(m_Computer->appList);
+}
 
-        for (int i = 0; i < m_VisibleApps.count(); i++) {
-            const NvApp& existingApp = m_VisibleApps.at(i);
-
-            if (existingApp.id == newApp.id) {
-                found = true;
-                break;
-            }
-            else if (existingApp.name.toLower() > newApp.name.toLower()) {
-                insertionIndex = i;
-                break;
-            }
-        }
-
-        if (!found) {
-            beginInsertRows(QModelIndex(), insertionIndex, insertionIndex);
-            m_VisibleApps.insert(insertionIndex, newApp);
-            endInsertRows();
-        }
+void AppModel::setSearchFilter(const QString& filter)
+{
+    if (m_SearchFilter == filter) {
+        return;
     }
+    m_SearchFilter = filter;
+    updateAppList(m_AllApps);
+}
 
-    Q_ASSERT(newVisibleList == m_VisibleApps);
+void AppModel::setFavoritesOnly(bool favoritesOnly)
+{
+    if (m_FavoritesOnly == favoritesOnly) {
+        return;
+    }
+    m_FavoritesOnly = favoritesOnly;
+    updateAppList(m_AllApps);
+}
+
+QString AppModel::getHostUuid() const
+{
+    return m_Computer ? m_Computer->uuid : QString();
 }
 
 void AppModel::setAppHidden(int appIndex, bool hidden)

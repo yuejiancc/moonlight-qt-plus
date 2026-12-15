@@ -13,11 +13,11 @@ OverlayManager::OverlayManager() :
 {
     memset(m_Overlays, 0, sizeof(m_Overlays));
 
-    m_Overlays[OverlayType::OverlayDebug].color = {0xD0, 0xD0, 0x00, 0xFF};
-    m_Overlays[OverlayType::OverlayDebug].fontSize = 20;
+    m_Overlays[OverlayType::OverlayDebug].color = {0xE8, 0xF0, 0xFF, 0xFF};
+    m_Overlays[OverlayType::OverlayDebug].fontSize = 18;
 
-    m_Overlays[OverlayType::OverlayStatusUpdate].color = {0xCC, 0x00, 0x00, 0xFF};
-    m_Overlays[OverlayType::OverlayStatusUpdate].fontSize = 36;
+    m_Overlays[OverlayType::OverlayStatusUpdate].color = {0xFF, 0xF5, 0xE0, 0xFF};
+    m_Overlays[OverlayType::OverlayStatusUpdate].fontSize = 24;
 
     // While TTF will usually not be initialized here, it is valid for that not to
     // be the case, since Session destruction is deferred and could overlap with
@@ -212,6 +212,37 @@ SDL_Surface* OverlayManager::RenderTextOutlinedWrapped(TTF_Font* font, const cha
     SDL_BlitSurface(textSurface, nullptr, outlineSurface, &dst);
 
     SDL_FreeSurface(textSurface);
+
+    // Wrap text surface with a semi-transparent dark backdrop for high legibility
+    const int padX = 14;
+    const int padY = 10;
+    SDL_Surface* panel = SDL_CreateRGBSurfaceWithFormat(
+        0,
+        outlineSurface->w + padX * 2,
+        outlineSurface->h + padY * 2,
+        32,
+        SDL_PIXELFORMAT_ABGR8888);
+    if (panel != nullptr) {
+        SDL_SetSurfaceBlendMode(panel, SDL_BLENDMODE_NONE);
+        SDL_FillRect(panel, nullptr, SDL_MapRGBA(panel->format, 18, 22, 32, 210));
+        // Subtle 2px accent border
+        SDL_Rect topBorder = { 0, 0, panel->w, 2 };
+        SDL_Rect bottomBorder = { 0, panel->h - 2, panel->w, 2 };
+        SDL_Rect leftBorder = { 0, 0, 2, panel->h };
+        SDL_Rect rightBorder = { panel->w - 2, 0, 2, panel->h };
+        Uint32 borderColor = SDL_MapRGBA(panel->format, 88, 166, 255, 220);
+        SDL_FillRect(panel, &topBorder, borderColor);
+        SDL_FillRect(panel, &bottomBorder, borderColor);
+        SDL_FillRect(panel, &leftBorder, borderColor);
+        SDL_FillRect(panel, &rightBorder, borderColor);
+
+        SDL_SetSurfaceBlendMode(outlineSurface, SDL_BLENDMODE_BLEND);
+        SDL_Rect textDst = { padX, padY, outlineSurface->w, outlineSurface->h };
+        SDL_BlitSurface(outlineSurface, nullptr, panel, &textDst);
+        SDL_FreeSurface(outlineSurface);
+        return panel;
+    }
+
     return outlineSurface;
 }
 

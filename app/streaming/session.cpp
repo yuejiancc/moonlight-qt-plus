@@ -566,6 +566,9 @@ Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *prefere
       m_VideoDecoder(nullptr),
       m_DecoderLock(SDL_CreateMutex()),
       m_AudioMuted(false),
+      m_AudioVolume(m_Preferences->audioVolume),
+      m_UserAudioMuted(m_Preferences->audioMuted),
+      m_TransientOverlayExpireTime(0),
       m_QtWindow(nullptr),
       m_UnexpectedTermination(true), // Failure prior to streaming is unexpected
       m_InputHandler(nullptr),
@@ -579,6 +582,59 @@ Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *prefere
       m_AudioSampleCount(0),
       m_DropAudioEndTime(0)
 {
+    if (preferences == nullptr && computer != nullptr) {
+        QString hostProfile = m_Preferences->getHostProfile(computer->uuid);
+        if (!hostProfile.isEmpty() && hostProfile != m_Preferences->activeProfile) {
+            m_Preferences->loadProfile(hostProfile);
+            m_AudioVolume.store(m_Preferences->audioVolume);
+            m_UserAudioMuted.store(m_Preferences->audioMuted);
+            m_IsFullScreen = (m_Preferences->windowMode != StreamingPreferences::WM_WINDOWED || !WMUtils::isRunningDesktopEnvironment());
+        }
+    }
+}
+
+void Session::setAudioVolume(int volume)
+{
+    int clamped = qBound(0, volume, 200);
+    m_AudioVolume.store(clamped);
+    if (m_Preferences != nullptr) {
+        m_Preferences->audioVolume = clamped;
+        m_Preferences->save();
+    }
+}
+
+void Session::adjustAudioVolume(int delta)
+{
+    setAudioVolume(m_AudioVolume.load() + delta);
+    if (m_UserAudioMuted.load() && delta > 0) {
+        setUserAudioMuted(false);
+    }
+    showTransientOverlay(QString("Volume: %1%%2")
+                             .arg(m_AudioVolume.load())
+                             .arg(m_UserAudioMuted.load() ? " (Muted)" : ""));
+}
+
+void Session::setUserAudioMuted(bool muted)
+{
+    m_UserAudioMuted.store(muted);
+    if (m_Preferences != nullptr) {
+        m_Preferences->audioMuted = muted;
+        m_Preferences->save();
+    }
+}
+
+void Session::toggleUserAudioMute()
+{
+    bool nextMuted = !m_UserAudioMuted.load();
+    setUserAudioMuted(nextMuted);
+    showTransientOverlay(nextMuted ? QString("Audio: Muted") : QString("Audio: %1%").arg(m_AudioVolume.load()));
+}
+
+void Session::showTransientOverlay(const QString& text, Uint32 durationMs)
+{
+    m_OverlayManager.setOverlayState(Overlay::OverlayStatusUpdate, true);
+    m_OverlayManager.updateOverlayText(Overlay::OverlayStatusUpdate, text.toUtf8().constData());
+    m_TransientOverlayExpireTime = durationMs > 0 ? (SDL_GetTicks() + durationMs) : 0;
 }
 
 Session::~Session()
@@ -2023,6 +2079,12 @@ void Session::exec()
             // ARM core in the Steam Link, so we will wait 10 ms instead.
             SDL_Delay(10);
 #endif
+            if (m_TransientOverlayExpireTime != 0 && SDL_TICKS_PASSED(SDL_GetTicks(), m_TransientOverlayExpireTime)) {
+                m_TransientOverlayExpireTime = 0;
+                if (!m_InputHandler || !m_InputHandler->isQuickMenuOpen()) {
+                    m_OverlayManager.setOverlayState(Overlay::OverlayStatusUpdate, false);
+                }
+            }
             presence.runCallbacks();
             continue;
         }

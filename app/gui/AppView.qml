@@ -1,10 +1,12 @@
 import QtQuick 2.9
 import QtQuick.Controls 2.2
 import QtQuick.Controls.Material 2.2
+import QtQuick.Layouts 1.2
 
 import AppModel 1.0
 import ComputerManager 1.0
 import SdlGamepadKeyNavigation 1.0
+import StreamingPreferences 1.0
 
 CenteredGridView {
     property int computerIndex
@@ -70,6 +72,66 @@ CenteredGridView {
 
     model: appModel
 
+    header: Item {
+        width: appGrid.width
+        height: 56
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            spacing: 12
+
+            TextField {
+                id: appSearchField
+                Layout.fillWidth: true
+                Layout.maximumWidth: 320
+                placeholderText: qsTr("Search apps...")
+                selectByMouse: true
+                onTextChanged: appModel.setSearchFilter(text)
+            }
+
+            Button {
+                id: favOnlyBtn
+                checkable: true
+                text: checked ? qsTr("★ Favorites Only") : qsTr("☆ All Apps")
+                onCheckedChanged: appModel.setFavoritesOnly(checked)
+            }
+
+            Item { Layout.fillWidth: true }
+
+            Label {
+                text: qsTr("Host Profile:")
+                font.pointSize: 10
+            }
+
+            ComboBox {
+                id: hostProfileCombo
+                implicitWidth: 180
+                function refreshProfiles() {
+                    var list = [qsTr("(Use Global)")]
+                    var saved = StreamingPreferences.getProfileNames()
+                    for (var i = 0; i < saved.length; i++) {
+                        list.push(saved[i])
+                    }
+                    model = list
+                    var bound = StreamingPreferences.getHostProfile(appModel.getHostUuid())
+                    var idx = bound ? list.indexOf(bound) : 0
+                    currentIndex = idx >= 0 ? idx : 0
+                }
+                Component.onCompleted: refreshProfiles()
+                onActivated: {
+                    if (currentIndex === 0) {
+                        StreamingPreferences.setHostProfile(appModel.getHostUuid(), "")
+                    } else {
+                        StreamingPreferences.setHostProfile(appModel.getHostUuid(), currentText)
+                        StreamingPreferences.loadProfile(currentText)
+                    }
+                }
+            }
+        }
+    }
+
     delegate: NavigableItemDelegate {
         width: 220; height: 287;
         grid: appGrid
@@ -114,6 +176,26 @@ CenteredGridView {
             ToolTip.delay: 1000
             ToolTip.timeout: 5000
             ToolTip.visible: (parent.hovered || parent.highlighted) && (!appNameText || appNameText.truncated)
+        }
+
+        Rectangle {
+            visible: model.favorite
+            width: 28
+            height: 28
+            radius: 14
+            color: "#CC181C24"
+            border.color: "#FFD54F"
+            border.width: 1
+            anchors.top: appIcon.top
+            anchors.right: appIcon.right
+            anchors.margins: 6
+
+            Label {
+                anchors.centerIn: parent
+                text: "★"
+                color: "#FFD54F"
+                font.pointSize: 13
+            }
         }
 
         Loader {
@@ -303,6 +385,12 @@ CenteredGridView {
                     text: qsTr("Quit Game")
                     onTriggered: doQuitGame()
                     visible: model.running
+                }
+                NavigableMenuItem {
+                    checkable: true
+                    checked: model.favorite
+                    text: qsTr("Favorite (Pin to Top)")
+                    onTriggered: appModel.setAppFavorite(model.index, !model.favorite)
                 }
                 NavigableMenuItem {
                     checkable: true

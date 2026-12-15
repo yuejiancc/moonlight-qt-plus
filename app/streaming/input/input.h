@@ -155,6 +155,10 @@ public:
 
     void updatePointerRegionLock();
 
+    bool isQuickMenuOpen() const { return m_QuickMenuOpen; }
+
+    void toggleQuickMenu();
+
     static
     QString getUnmappedGamepads();
 
@@ -171,6 +175,10 @@ private:
         KeyComboTogglePointerRegionLock,
         KeyComboQuitAndExit,
         KeyComboToggleKeyboardGrab,
+        KeyComboToggleQuickMenu,
+        KeyComboToggleMute,
+        KeyComboVolumeUp,
+        KeyComboVolumeDown,
         KeyComboMax
     };
 
@@ -190,6 +198,14 @@ private:
     void handleRelativeFingerEvent(SDL_TouchFingerEvent* event);
 
     void performSpecialKeyCombo(KeyCombo combo);
+
+    void renderQuickMenu();
+
+    void executeQuickMenuItem(int index);
+
+    void sendHostKeyCombo(short vk, char modifiers);
+
+    bool matchesHotkeyModifier(Uint16 mod) const;
 
     static
     Uint32 longPressTimerCallback(Uint32 interval, void* param);
@@ -228,6 +244,9 @@ private:
     QString m_OldIgnoreDevicesExcept;
     QStringList m_IgnoreDeviceGuids;
     StreamingPreferences::CaptureSysKeysMode m_CaptureSystemKeysMode;
+    StreamingPreferences::HotkeyModifier m_HotkeyModifier;
+    bool m_QuickMenuOpen;
+    int m_QuickMenuSelectedIndex;
     int m_MouseCursorCapturedVisibilityState;
 
     struct {

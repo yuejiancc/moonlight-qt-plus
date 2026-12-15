@@ -1812,5 +1812,293 @@ Flickable {
                 }
             }
         }
+
+        GroupBox {
+            id: plusSettingsGroupBox
+            width: (parent.width - (parent.leftPadding + parent.rightPadding))
+            padding: 12
+            title: "<font color=\"#FFB74D\">" + qsTr("Moonlight Plus Enhancements") + "</font>"
+            font.pointSize: 12
+
+            Column {
+                anchors.fill: parent
+                spacing: 10
+
+                // --- Profiles & Quick Presets ---
+                Label {
+                    width: parent.width
+                    text: qsTr("Streaming Profiles & Quick Presets")
+                    font.pointSize: 11
+                    font.bold: true
+                }
+
+                Label {
+                    width: parent.width
+                    text: qsTr("Active Profile: ") + StreamingPreferences.activeProfile
+                    font.pointSize: 9
+                    color: "#B0BEC5"
+                }
+
+                RowLayout {
+                    width: parent.width
+                    spacing: 6
+
+                    ComboBox {
+                        id: profileSelector
+                        Layout.fillWidth: true
+                        function refreshList() {
+                            var names = StreamingPreferences.getProfileNames()
+                            model = names
+                            var idx = names.indexOf(StreamingPreferences.activeProfile)
+                            if (idx >= 0) currentIndex = idx
+                        }
+                        Component.onCompleted: refreshList()
+                        Connections {
+                            target: StreamingPreferences
+                            function onProfilesListChanged() { profileSelector.refreshList() }
+                            function onActiveProfileChanged() { profileSelector.refreshList() }
+                        }
+                    }
+
+                    Button {
+                        text: qsTr("Load")
+                        onClicked: {
+                            if (profileSelector.currentText) {
+                                StreamingPreferences.loadProfile(profileSelector.currentText)
+                            }
+                        }
+                    }
+
+                    Button {
+                        text: qsTr("Delete")
+                        enabled: profileSelector.currentText !== "Default"
+                        onClicked: {
+                            if (profileSelector.currentText) {
+                                StreamingPreferences.deleteProfile(profileSelector.currentText)
+                            }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    width: parent.width
+                    spacing: 6
+
+                    TextField {
+                        id: newProfileNameField
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("New profile name (e.g. Office / 4K TV)")
+                        selectByMouse: true
+                    }
+
+                    Button {
+                        text: qsTr("Save As")
+                        enabled: newProfileNameField.text.trim().length > 0
+                        onClicked: {
+                            if (StreamingPreferences.saveProfile(newProfileNameField.text)) {
+                                newProfileNameField.text = ""
+                            }
+                        }
+                    }
+                }
+
+                Flow {
+                    width: parent.width
+                    spacing: 6
+
+                    Button {
+                        text: qsTr("LAN 4K 120Hz HDR")
+                        onClicked: StreamingPreferences.applyPreset("lan_4k_hdr")
+                    }
+                    Button {
+                        text: qsTr("WAN Low Latency")
+                        onClicked: StreamingPreferences.applyPreset("wan_low_latency")
+                    }
+                    Button {
+                        text: qsTr("Remote Office (4:4:4)")
+                        onClicked: StreamingPreferences.applyPreset("remote_office")
+                    }
+                    Button {
+                        text: qsTr("Competitive 144Hz")
+                        onClicked: StreamingPreferences.applyPreset("competitive_fps")
+                    }
+                }
+
+                // --- Independent Audio Volume & Output Device ---
+                Label {
+                    width: parent.width
+                    text: qsTr("Stream Audio Volume: %1%").arg(StreamingPreferences.audioVolume) + (StreamingPreferences.audioMuted ? qsTr(" (Muted)") : "")
+                    font.pointSize: 11
+                    font.bold: true
+                }
+
+                RowLayout {
+                    width: parent.width
+                    spacing: 8
+
+                    Slider {
+                        id: streamVolumeSlider
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 200
+                        stepSize: 5
+                        value: StreamingPreferences.audioVolume
+                        onMoved: StreamingPreferences.audioVolume = Math.round(value)
+                    }
+
+                    CheckBox {
+                        text: qsTr("Mute")
+                        checked: StreamingPreferences.audioMuted
+                        onCheckedChanged: StreamingPreferences.audioMuted = checked
+                    }
+                }
+
+                RowLayout {
+                    width: parent.width
+                    spacing: 8
+
+                    Label {
+                        text: qsTr("Audio Output Device:")
+                        font.pointSize: 10
+                    }
+
+                    ComboBox {
+                        id: audioDeviceCombo
+                        Layout.fillWidth: true
+                        property var rawDevices: []
+                        Component.onCompleted: {
+                            rawDevices = StreamingPreferences.getAudioOutputDevices()
+                            var displayList = []
+                            for (var i = 0; i < rawDevices.length; i++) {
+                                displayList.push(rawDevices[i] === "" ? qsTr("System Default") : rawDevices[i])
+                            }
+                            model = displayList
+                            var idx = rawDevices.indexOf(StreamingPreferences.audioDevice)
+                            currentIndex = idx >= 0 ? idx : 0
+                        }
+                        onActivated: {
+                            if (currentIndex >= 0 && currentIndex < rawDevices.length) {
+                                StreamingPreferences.audioDevice = rawDevices[currentIndex]
+                            }
+                        }
+                    }
+                }
+
+                // --- Enhanced HUD & Apollo Virtual Display ---
+                CheckBox {
+                    width: parent.width
+                    text: qsTr("Enhanced Performance HUD (show audio & quick menu hint)")
+                    font.pointSize: 11
+                    checked: StreamingPreferences.enhancedPerfOverlay
+                    onCheckedChanged: StreamingPreferences.enhancedPerfOverlay = checked
+                }
+
+                CheckBox {
+                    width: parent.width
+                    text: qsTr("Request Virtual Display on Host (Apollo / Sunshine)")
+                    font.pointSize: 11
+                    checked: StreamingPreferences.requestVirtualDisplay
+                    onCheckedChanged: StreamingPreferences.requestVirtualDisplay = checked
+
+                    ToolTip.delay: 800
+                    ToolTip.timeout: 5000
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Appends virtualDisplay=1 to the launch request for Apollo or Sunshine forks with virtual display support.")
+                }
+
+                // --- Custom Hotkeys ---
+                Label {
+                    width: parent.width
+                    text: qsTr("In-Stream Hotkeys & Quick Menu")
+                    font.pointSize: 11
+                    font.bold: true
+                }
+
+                RowLayout {
+                    width: parent.width
+                    spacing: 8
+
+                    Label {
+                        text: qsTr("Hotkey Modifier:")
+                        font.pointSize: 10
+                    }
+
+                    ComboBox {
+                        id: hotkeyModifierCombo
+                        Layout.fillWidth: true
+                        model: [
+                            "Ctrl + Alt + Shift (Default)",
+                            "Ctrl + Alt",
+                            "Alt + Shift"
+                        ]
+                        currentIndex: StreamingPreferences.hotkeyModifier
+                        onActivated: StreamingPreferences.hotkeyModifier = currentIndex
+                    }
+                }
+
+                GridLayout {
+                    width: parent.width
+                    columns: 4
+                    columnSpacing: 8
+                    rowSpacing: 4
+
+                    Label { text: qsTr("Quick Menu:"); font.pointSize: 10 }
+                    TextField {
+                        Layout.preferredWidth: 50
+                        maximumLength: 1
+                        text: StreamingPreferences.hotkeyQuickMenu
+                        onEditingFinished: if (text.trim().length > 0) StreamingPreferences.hotkeyQuickMenu = text.trim().toLowerCase()
+                    }
+
+                    Label { text: qsTr("Mute:"); font.pointSize: 10 }
+                    TextField {
+                        Layout.preferredWidth: 50
+                        maximumLength: 1
+                        text: StreamingPreferences.hotkeyToggleMute
+                        onEditingFinished: if (text.trim().length > 0) StreamingPreferences.hotkeyToggleMute = text.trim().toLowerCase()
+                    }
+
+                    Label { text: qsTr("Volume +:"); font.pointSize: 10 }
+                    TextField {
+                        Layout.preferredWidth: 50
+                        maximumLength: 1
+                        text: StreamingPreferences.hotkeyVolumeUp
+                        onEditingFinished: if (text.trim().length > 0) StreamingPreferences.hotkeyVolumeUp = text.trim().toLowerCase()
+                    }
+
+                    Label { text: qsTr("Volume -:"); font.pointSize: 10 }
+                    TextField {
+                        Layout.preferredWidth: 50
+                        maximumLength: 1
+                        text: StreamingPreferences.hotkeyVolumeDown
+                        onEditingFinished: if (text.trim().length > 0) StreamingPreferences.hotkeyVolumeDown = text.trim().toLowerCase()
+                    }
+
+                    Label { text: qsTr("Fullscreen:"); font.pointSize: 10 }
+                    TextField {
+                        Layout.preferredWidth: 50
+                        maximumLength: 1
+                        text: StreamingPreferences.hotkeyToggleFullScreen
+                        onEditingFinished: if (text.trim().length > 0) StreamingPreferences.hotkeyToggleFullScreen = text.trim().toLowerCase()
+                    }
+
+                    Label { text: qsTr("Stats HUD:"); font.pointSize: 10 }
+                    TextField {
+                        Layout.preferredWidth: 50
+                        maximumLength: 1
+                        text: StreamingPreferences.hotkeyToggleStats
+                        onEditingFinished: if (text.trim().length > 0) StreamingPreferences.hotkeyToggleStats = text.trim().toLowerCase()
+                    }
+                }
+
+                Label {
+                    width: parent.width
+                    text: qsTr("Tip: Press Modifier + Quick Menu key (default Ctrl+Alt+Shift+O) or Gamepad Select+LB+RB+Y during streaming to open the interactive Quick Menu.")
+                    font.pointSize: 9
+                    color: "#B0BEC5"
+                    wrapMode: Text.Wrap
+                }
+            }
+        }
     }
 }
