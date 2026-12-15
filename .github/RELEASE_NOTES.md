@@ -1,8 +1,9 @@
 **Moonlight Plus ${TAG}** (based on upstream Moonlight PC v6.2.0)
 
 New features:
+* Added docked **Floating Action Ball (`M+`)** and frosted dark-glass **Quick Control Panel** in-stream with full mouse click/hover/drag support (plus keyboard & gamepad navigation, auto-releasing mouse capture when opened and restoring it on close)
+* Added interactive in-panel **Audio Volume Slider (`0%–200%`)**, Mute pill button, 2×2 quick toggles (`Stats HUD`, `Mouse Mode`, `Fullscreen`, `Input Grab`), one-click host shortcuts (`Win+D`, `Alt+Tab`, `Paste Text`), and `Disconnect` / `Quit Host App` buttons
 * Added Streaming Profiles & one-click Quick Presets (`LAN 4K 120Hz HDR`, `WAN Low Latency`, `Remote Office 4:4:4`, `Competitive 144Hz`) with per-host profile binding
-* Added interactive in-stream Quick Menu (`Ctrl+Alt+Shift+O` or Gamepad `Select+LB+RB+Y`) with keyboard & gamepad navigation, live volume/mute control, HUD/mouse/fullscreen toggles, and host combo injection (`Win+D`, `Alt+Tab`)
 * Added customizable in-stream hotkey modifier (`Ctrl+Alt+Shift`, `Ctrl+Alt`, `Alt+Shift`) and per-action key bindings
 * Added independent stream audio volume control (`0%–200%` with gain), quick mute toggle, and SDL audio output device selection
 * Added enhanced Performance HUD showing real-time audio state & quick menu hint, plus a semi-transparent dark backdrop panel for high readability across all renderers

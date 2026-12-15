@@ -434,40 +434,7 @@ void SdlInputHandler::handleControllerButtonEvent(SDL_ControllerButtonEvent* eve
     }
 
     // Route gamepad D-pad & A/B buttons to the Quick Menu when open
-    if (m_QuickMenuOpen) {
-        if (event->state == SDL_PRESSED) {
-            constexpr int kMenuItemCount = 10;
-            switch (event->button) {
-            case SDL_CONTROLLER_BUTTON_DPAD_UP:
-                m_QuickMenuSelectedIndex = (m_QuickMenuSelectedIndex - 1 + kMenuItemCount) % kMenuItemCount;
-                renderQuickMenu();
-                break;
-            case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-                m_QuickMenuSelectedIndex = (m_QuickMenuSelectedIndex + 1) % kMenuItemCount;
-                renderQuickMenu();
-                break;
-            case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
-                if (m_QuickMenuSelectedIndex == 1) {
-                    Session::get()->setAudioVolume(Session::get()->getAudioVolume() - 10);
-                    renderQuickMenu();
-                }
-                break;
-            case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-                if (m_QuickMenuSelectedIndex == 1) {
-                    Session::get()->setAudioVolume(Session::get()->getAudioVolume() + 10);
-                    renderQuickMenu();
-                }
-                break;
-            case SDL_CONTROLLER_BUTTON_A:
-                executeQuickMenuItem(m_QuickMenuSelectedIndex);
-                break;
-            case SDL_CONTROLLER_BUTTON_B:
-                toggleQuickMenu();
-                break;
-            default:
-                break;
-            }
-        }
+    if (m_QuickMenu.handleControllerButton(event)) {
         return;
     }
 

@@ -1987,6 +1987,14 @@ Flickable {
                 // --- Enhanced HUD & Apollo Virtual Display ---
                 CheckBox {
                     width: parent.width
+                    text: qsTr("Show Floating Action Ball while streaming")
+                    font.pointSize: 11
+                    checked: StreamingPreferences.showFloatingBall
+                    onCheckedChanged: StreamingPreferences.showFloatingBall = checked
+                }
+
+                CheckBox {
+                    width: parent.width
                     text: qsTr("Enhanced Performance HUD (show audio & quick menu hint)")
                     font.pointSize: 11
                     checked: StreamingPreferences.enhancedPerfOverlay

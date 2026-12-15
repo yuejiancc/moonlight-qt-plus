@@ -110,6 +110,26 @@ void OverlayManager::setOverlayState(OverlayType type, bool enabled)
     }
 }
 
+void OverlayManager::setCustomOverlaySurface(OverlayType type, SDL_Surface* surface)
+{
+    QReadLocker lock(&m_OverlayRendererLock);
+
+    m_Overlays[type].enabled = (surface != nullptr);
+    m_Overlays[type].text[0] = 0;
+
+    SDL_Surface* oldSurface = (SDL_Surface*)SDL_AtomicSetPtr(
+        (void**)&m_Overlays[type].surface,
+        surface);
+
+    if (m_Renderer != nullptr) {
+        m_Renderer->notifyOverlayUpdated(type);
+    }
+
+    if (oldSurface != nullptr) {
+        SDL_FreeSurface(oldSurface);
+    }
+}
+
 SDL_Color OverlayManager::getOverlayColor(OverlayType type)
 {
     return m_Overlays[type].color;

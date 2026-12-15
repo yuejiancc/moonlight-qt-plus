@@ -128,6 +128,11 @@ public:
         return m_Preferences;
     }
 
+    bool isFullScreen() const
+    {
+        return m_IsFullScreen;
+    }
+
     int getAudioVolume() const
     {
         return m_AudioVolume.load();

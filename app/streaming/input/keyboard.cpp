@@ -190,22 +190,22 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                     "Detected mute toggle combo");
         Session::get()->toggleUserAudioMute();
-        if (m_QuickMenuOpen) {
-            renderQuickMenu();
+        if (m_QuickMenu.isOpen()) {
+            m_QuickMenu.refresh();
         }
         break;
 
     case KeyComboVolumeUp:
         Session::get()->adjustAudioVolume(10);
-        if (m_QuickMenuOpen) {
-            renderQuickMenu();
+        if (m_QuickMenu.isOpen()) {
+            m_QuickMenu.refresh();
         }
         break;
 
     case KeyComboVolumeDown:
         Session::get()->adjustAudioVolume(-10);
-        if (m_QuickMenuOpen) {
-            renderQuickMenu();
+        if (m_QuickMenu.isOpen()) {
+            m_QuickMenu.refresh();
         }
         break;
 
@@ -235,100 +235,47 @@ void SdlInputHandler::sendHostKeyCombo(short vk, char modifiers)
     LiSendKeyboardEvent(vk, KEY_ACTION_UP, modifiers);
 }
 
+void SdlInputHandler::initializeQuickMenu(bool showFloatingBall)
+{
+    m_QuickMenu.initialize(showFloatingBall);
+}
+
 void SdlInputHandler::toggleQuickMenu()
 {
-    m_QuickMenuOpen = !m_QuickMenuOpen;
-    raiseAllKeys();
-    if (m_QuickMenuOpen) {
-        m_QuickMenuSelectedIndex = 0;
-        renderQuickMenu();
-    }
-    else {
-        Session::get()->getOverlayManager().setOverlayState(Overlay::OverlayStatusUpdate, false);
-    }
+    m_QuickMenu.toggle();
 }
 
-void SdlInputHandler::renderQuickMenu()
+void SdlInputHandler::refreshQuickMenu()
 {
-    if (!m_QuickMenuOpen || Session::get() == nullptr) {
-        return;
-    }
-
-    int vol = Session::get()->getAudioVolume();
-    bool muted = Session::get()->isUserAudioMuted();
-    bool statsOn = Session::get()->getOverlayManager().isOverlayEnabled(Overlay::OverlayDebug);
-
-    int bars = qBound(0, vol / 20, 10);
-    QString volBar = QString(bars, '#') + QString(10 - bars, '-');
-
-    const QStringList items = {
-        "1. Resume Stream",
-        QString("2. Volume: [%1] %2%  (Left/Right)").arg(volBar).arg(vol),
-        QString("3. Audio Mute: [%1]").arg(muted ? "ON" : "OFF"),
-        QString("4. Performance HUD: [%1]").arg(statsOn ? "ON" : "OFF"),
-        QString("5. Mouse Mode: [%1]").arg(m_AbsoluteMouseMode ? "Absolute" : "Relative"),
-        QString("6. Toggle Fullscreen / Windowed"),
-        QString("7. Send Win+D (Show Host Desktop)"),
-        QString("8. Send Alt+Tab (Switch Host Window)"),
-        QString("9. Disconnect Stream"),
-        QString("0. Quit Host App & Exit")
-    };
-
-    QString text = "=== Moonlight Plus Quick Menu ===\n";
-    for (int i = 0; i < items.size(); i++) {
-        text += (i == m_QuickMenuSelectedIndex ? " > " : "   ");
-        text += items.at(i);
-        text += "\n";
-    }
-    text += "---------------------------------\n";
-    text += "Up/Down: Move | Enter/Num: Run | Esc: Close";
-
-    Session::get()->showTransientOverlay(text, 0);
+    m_QuickMenu.refresh();
 }
 
-void SdlInputHandler::executeQuickMenuItem(int index)
+void SdlInputHandler::triggerQuickAction(QuickAction action)
 {
-    switch (index) {
-    case 0: // Resume
-        toggleQuickMenu();
-        break;
-    case 1: // Reset volume to 100%
-        Session::get()->setAudioVolume(100);
-        renderQuickMenu();
-        break;
-    case 2: // Toggle Mute
-        Session::get()->setUserAudioMuted(!Session::get()->isUserAudioMuted());
-        renderQuickMenu();
-        break;
-    case 3: // Toggle Stats HUD
+    switch (action) {
+    case QuickActionToggleStats:
         performSpecialKeyCombo(KeyComboToggleStatsOverlay);
-        renderQuickMenu();
         break;
-    case 4: // Toggle Mouse Mode
+    case QuickActionToggleMouseMode:
         performSpecialKeyCombo(KeyComboToggleMouseMode);
-        renderQuickMenu();
         break;
-    case 5: // Toggle Fullscreen
-        toggleQuickMenu();
+    case QuickActionToggleFullscreen:
         performSpecialKeyCombo(KeyComboToggleFullScreen);
         break;
-    case 6: // Send Win+D
-        toggleQuickMenu();
+    case QuickActionSendWinD:
         sendHostKeyCombo(0x44 /* VK_D */, MODIFIER_META);
         break;
-    case 7: // Send Alt+Tab
-        toggleQuickMenu();
+    case QuickActionSendAltTab:
         sendHostKeyCombo(0x09 /* VK_TAB */, MODIFIER_ALT);
         break;
-    case 8: // Disconnect
-        toggleQuickMenu();
+    case QuickActionPasteClipboard:
+        performSpecialKeyCombo(KeyComboPasteText);
+        break;
+    case QuickActionDisconnect:
         performSpecialKeyCombo(KeyComboQuit);
         break;
-    case 9: // Quit Host App
-        toggleQuickMenu();
+    case QuickActionQuitApp:
         performSpecialKeyCombo(KeyComboQuitAndExit);
-        break;
-    default:
         break;
     }
 }
@@ -375,52 +322,7 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
     }
 
     // Intercept navigation keys while the in-stream Quick Menu is open
-    if (m_QuickMenuOpen) {
-        if (event->state == SDL_PRESSED) {
-            constexpr int kMenuItemCount = 10;
-            switch (event->keysym.sym) {
-            case SDLK_ESCAPE:
-                toggleQuickMenu();
-                break;
-            case SDLK_UP:
-                m_QuickMenuSelectedIndex = (m_QuickMenuSelectedIndex - 1 + kMenuItemCount) % kMenuItemCount;
-                renderQuickMenu();
-                break;
-            case SDLK_DOWN:
-                m_QuickMenuSelectedIndex = (m_QuickMenuSelectedIndex + 1) % kMenuItemCount;
-                renderQuickMenu();
-                break;
-            case SDLK_LEFT:
-                if (m_QuickMenuSelectedIndex == 1) {
-                    Session::get()->setAudioVolume(Session::get()->getAudioVolume() - 10);
-                    renderQuickMenu();
-                }
-                break;
-            case SDLK_RIGHT:
-                if (m_QuickMenuSelectedIndex == 1) {
-                    Session::get()->setAudioVolume(Session::get()->getAudioVolume() + 10);
-                    renderQuickMenu();
-                }
-                break;
-            case SDLK_RETURN:
-            case SDLK_KP_ENTER:
-            case SDLK_SPACE:
-                executeQuickMenuItem(m_QuickMenuSelectedIndex);
-                break;
-            case SDLK_1: executeQuickMenuItem(0); break;
-            case SDLK_2: executeQuickMenuItem(1); break;
-            case SDLK_3: executeQuickMenuItem(2); break;
-            case SDLK_4: executeQuickMenuItem(3); break;
-            case SDLK_5: executeQuickMenuItem(4); break;
-            case SDLK_6: executeQuickMenuItem(5); break;
-            case SDLK_7: executeQuickMenuItem(6); break;
-            case SDLK_8: executeQuickMenuItem(7); break;
-            case SDLK_9: executeQuickMenuItem(8); break;
-            case SDLK_0: executeQuickMenuItem(9); break;
-            default:
-                break;
-            }
-        }
+    if (m_QuickMenu.handleKeyEvent(event)) {
         return;
     }
 

@@ -2043,7 +2043,11 @@ void Session::exec()
     RichPresenceManager presence(*m_Preferences, m_App.name);
 
     // Toggle the stats overlay if requested by the user
+    // Initialize performance overlay and floating quick-menu ball
     m_OverlayManager.setOverlayState(Overlay::OverlayDebug, m_Preferences->showPerformanceOverlay);
+    if (m_InputHandler != nullptr) {
+        m_InputHandler->initializeQuickMenu(m_Preferences->showFloatingBall);
+    }
 
     // Switch to async logging mode when we enter the SDL loop
     StreamUtils::enterAsyncLoggingMode();
@@ -2081,7 +2085,13 @@ void Session::exec()
 #endif
             if (m_TransientOverlayExpireTime != 0 && SDL_TICKS_PASSED(SDL_GetTicks(), m_TransientOverlayExpireTime)) {
                 m_TransientOverlayExpireTime = 0;
-                if (!m_InputHandler || !m_InputHandler->isQuickMenuOpen()) {
+                if (m_InputHandler != nullptr) {
+                    if (!m_InputHandler->isQuickMenuOpen()) {
+                        m_OverlayManager.setOverlayState(Overlay::OverlayStatusUpdate, false);
+                        m_InputHandler->refreshQuickMenu();
+                    }
+                }
+                else {
                     m_OverlayManager.setOverlayState(Overlay::OverlayStatusUpdate, false);
                 }
             }

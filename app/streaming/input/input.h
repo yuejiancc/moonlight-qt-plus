@@ -2,6 +2,7 @@
 
 #include "settings/streamingpreferences.h"
 #include "backend/computermanager.h"
+#include "quickmenu.h"
 
 #include "SDL_compat.h"
 
@@ -153,11 +154,30 @@ public:
 
     void updateKeyboardGrabState();
 
+    enum QuickAction {
+        QuickActionToggleStats,
+        QuickActionToggleMouseMode,
+        QuickActionToggleFullscreen,
+        QuickActionSendWinD,
+        QuickActionSendAltTab,
+        QuickActionPasteClipboard,
+        QuickActionDisconnect,
+        QuickActionQuitApp
+    };
+
     void updatePointerRegionLock();
 
-    bool isQuickMenuOpen() const { return m_QuickMenuOpen; }
+    void initializeQuickMenu(bool showFloatingBall);
+
+    bool isQuickMenuOpen() const { return m_QuickMenu.isOpen(); }
 
     void toggleQuickMenu();
+
+    void refreshQuickMenu();
+
+    bool isAbsoluteMouseMode() const { return m_AbsoluteMouseMode; }
+
+    void triggerQuickAction(QuickAction action);
 
     static
     QString getUnmappedGamepads();
@@ -198,10 +218,6 @@ private:
     void handleRelativeFingerEvent(SDL_TouchFingerEvent* event);
 
     void performSpecialKeyCombo(KeyCombo combo);
-
-    void renderQuickMenu();
-
-    void executeQuickMenuItem(int index);
 
     void sendHostKeyCombo(short vk, char modifiers);
 
@@ -245,8 +261,7 @@ private:
     QStringList m_IgnoreDeviceGuids;
     StreamingPreferences::CaptureSysKeysMode m_CaptureSystemKeysMode;
     StreamingPreferences::HotkeyModifier m_HotkeyModifier;
-    bool m_QuickMenuOpen;
-    int m_QuickMenuSelectedIndex;
+    QuickMenu m_QuickMenu;
     int m_MouseCursorCapturedVisibilityState;
 
     struct {
