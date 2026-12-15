@@ -106,6 +106,8 @@ public:
     Q_INVOKABLE bool initialize(QQuickWindow* qtWindow);
     Q_INVOKABLE void start();
     Q_INVOKABLE void interrupt();
+    Q_INVOKABLE bool shouldReconnect() const { return m_ShouldReconnect; }
+    Q_INVOKABLE Session* createReconnectSession();
     Q_PROPERTY(QStringList launchWarnings MEMBER m_LaunchWarnings NOTIFY launchWarningsChanged);
 
     static
@@ -156,6 +158,8 @@ public:
     void flushWindowEvents();
 
     void setShouldExit(bool quitHostApp = false);
+
+    void requestReconnect();
 
 signals:
     void stageStarting(QString stage);
@@ -296,6 +300,7 @@ private:
     int m_FlushingWindowEventsRef;
     QStringList m_LaunchWarnings;
     bool m_ShouldExit;
+    bool m_ShouldReconnect;
 
     bool m_AsyncConnectionSuccess;
     int m_PortTestResults;

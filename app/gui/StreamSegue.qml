@@ -61,6 +61,19 @@ Item {
 
     function sessionFinished(portTestResult)
     {
+        if (session && session.shouldReconnect() && !streamSegueErrorDialog.text) {
+            var nextSession = session.createReconnectSession()
+            var component = Qt.createComponent("StreamSegue.qml")
+            var segue = component.createObject(stackView, {
+                                                   "appName": appName,
+                                                   "session": nextSession,
+                                                   "isResume": true,
+                                                   "quitAfter": quitAfter
+                                               })
+            stackView.replace(stackView.currentItem, segue, StackView.Immediate)
+            return
+        }
+
         if (portTestResult !== 0 && portTestResult !== -1 && streamSegueErrorDialog.text) {
             streamSegueErrorDialog.text += "\n\n" + qsTr("This PC's Internet connection is blocking Moonlight. Streaming over the Internet may not work while connected to this network.")
         }

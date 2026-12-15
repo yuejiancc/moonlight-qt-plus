@@ -575,6 +575,7 @@ Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *prefere
       m_MouseEmulationRefCount(0),
       m_FlushingWindowEventsRef(0),
       m_ShouldExit(false),
+      m_ShouldReconnect(false),
       m_AsyncConnectionSuccess(false),
       m_PortTestResults(0),
       m_OpusDecoder(nullptr),
@@ -635,6 +636,22 @@ void Session::showTransientOverlay(const QString& text, Uint32 durationMs)
     m_OverlayManager.setOverlayState(Overlay::OverlayStatusUpdate, true);
     m_OverlayManager.updateOverlayText(Overlay::OverlayStatusUpdate, text.toUtf8().constData());
     m_TransientOverlayExpireTime = durationMs > 0 ? (SDL_GetTicks() + durationMs) : 0;
+}
+
+void Session::requestReconnect()
+{
+    m_ShouldReconnect = true;
+    m_ShouldExit = false;
+
+    SDL_Event event;
+    event.type = SDL_QUIT;
+    event.quit.timestamp = SDL_GetTicks();
+    SDL_PushEvent(&event);
+}
+
+Session* Session::createReconnectSession()
+{
+    return new Session(m_Computer, m_App);
 }
 
 Session::~Session()

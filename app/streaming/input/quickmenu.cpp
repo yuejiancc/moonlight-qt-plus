@@ -229,6 +229,13 @@ QuickMenu::QuickMenu(SdlInputHandler* inputHandler)
       m_PosY(0),
       m_HoveredAction(ActionNone),
       m_SelectedIndex(0),
+      m_PendingWidth(1920),
+      m_PendingHeight(1080),
+      m_PendingFps(60),
+      m_PendingBitrateKbps(20000),
+      m_PendingHdr(false),
+      m_PendingYuv444(false),
+      m_StreamSettingsDirty(false),
       m_SurfaceWidth(0),
       m_SurfaceHeight(0),
       m_VolumeTrackRect{0, 0, 0, 0},
@@ -285,6 +292,8 @@ void QuickMenu::open()
     m_HoveredAction = ActionNone;
     m_DraggingVolume = false;
     m_SelectedIndex = 0;
+
+    loadPendingStreamSettings();
 
     m_InputHandler->raiseAllKeys();
 
@@ -404,8 +413,8 @@ void QuickMenu::renderPanel()
     ensureFontsLoaded();
 
     const int margin = 16;
-    const int panelW = 360;
-    const int panelH = 408;
+    const int panelW = 368;
+    const int panelH = 568;
     const int canvasW = panelW + margin * 2;
     const int canvasH = panelH + margin * 2;
 
@@ -495,6 +504,90 @@ void QuickMenu::renderPanel()
                sliderHot ? SDL_Color{59, 130, 246, 255} : SDL_Color{96, 165, 250, 220}, 2.0f);
 
     curY += 86;
+
+    // --- Stream Settings Card (Resolution / FPS / Bitrate / HDR / YUV444) ---
+    SDL_Rect streamCard = { contentX, curY, contentW, 148 };
+    drawRoundedRect(surf, streamCard, 12.0f, {26, 33, 49, 230}, {51, 65, 85, 180}, 1.0f);
+
+    drawText(surf, m_FontSmall, "STREAM SETTINGS", {148, 163, 184, 255}, streamCard.x + 12, streamCard.y + 8);
+
+    auto drawStepperRow = [&](int rowY, const QString& label, const QString& valText, ActionId prevId, ActionId nextId) {
+        drawText(surf, m_FontSmall, label, {203, 213, 225, 255}, streamCard.x + 12, rowY + 5);
+
+        int btnW = 28;
+        int btnH = 24;
+        int nextX = streamCard.x + streamCard.w - 12 - btnW;
+        int valW = 114;
+        int prevX = nextX - valW - btnW;
+
+        SDL_Rect prevRect = { prevX, rowY, btnW, btnH };
+        SDL_Rect nextRect = { nextX, rowY, btnW, btnH };
+
+        bool prevHot = (m_HoveredAction == prevId);
+        bool nextHot = (m_HoveredAction == nextId);
+
+        drawRoundedRect(surf, prevRect, 6.0f,
+                        prevHot ? SDL_Color{59, 130, 246, 240} : SDL_Color{38, 48, 68, 235},
+                        prevHot ? SDL_Color{147, 197, 253, 255} : SDL_Color{71, 85, 105, 190}, 1.0f);
+        drawText(surf, m_FontBody, "<", {248, 250, 252, 255}, prevRect.x + btnW / 2, prevRect.y + btnH / 2, true, true);
+        m_Controls.append({ prevId, prevRect });
+
+        drawText(surf, m_FontSmall, valText, {241, 245, 249, 255}, prevX + btnW + valW / 2, rowY + btnH / 2, true, true);
+
+        drawRoundedRect(surf, nextRect, 6.0f,
+                        nextHot ? SDL_Color{59, 130, 246, 240} : SDL_Color{38, 48, 68, 235},
+                        nextHot ? SDL_Color{147, 197, 253, 255} : SDL_Color{71, 85, 105, 190}, 1.0f);
+        drawText(surf, m_FontBody, ">", {248, 250, 252, 255}, nextRect.x + btnW / 2, nextRect.y + btnH / 2, true, true);
+        m_Controls.append({ nextId, nextRect });
+    };
+
+    drawStepperRow(streamCard.y + 28, "Resolution",
+                   QString("%1x%2").arg(m_PendingWidth).arg(m_PendingHeight),
+                   ActionResPrev, ActionResNext);
+    drawStepperRow(streamCard.y + 56, "Refresh Rate",
+                   QString("%1 FPS").arg(m_PendingFps),
+                   ActionFpsPrev, ActionFpsNext);
+    drawStepperRow(streamCard.y + 84, "Bitrate",
+                   QString("%1 Mbps").arg(m_PendingBitrateKbps / 1000.0, 0, 'f', m_PendingBitrateKbps % 1000 == 0 ? 0 : 1),
+                   ActionBitratePrev, ActionBitrateNext);
+
+    // HDR + YUV444 + Apply & Reconnect row
+    int optY = streamCard.y + 114;
+    int optH = 26;
+    SDL_Rect hdrRect = { streamCard.x + 12, optY, 72, optH };
+    bool hdrHot = (m_HoveredAction == ActionToggleHdr);
+    drawRoundedRect(surf, hdrRect, 7.0f,
+                    m_PendingHdr ? SDL_Color{29, 78, 216, 235} : (hdrHot ? SDL_Color{51, 65, 85, 240} : SDL_Color{38, 48, 68, 230}),
+                    hdrHot ? SDL_Color{147, 197, 253, 255} : (m_PendingHdr ? SDL_Color{96, 165, 250, 220} : SDL_Color{71, 85, 105, 180}), 1.0f);
+    drawText(surf, m_FontSmall, m_PendingHdr ? "HDR ON" : "HDR OFF", {248, 250, 252, 255},
+             hdrRect.x + hdrRect.w / 2, hdrRect.y + hdrRect.h / 2, true, true);
+    m_Controls.append({ ActionToggleHdr, hdrRect });
+
+    SDL_Rect yuvRect = { hdrRect.x + hdrRect.w + 6, optY, 78, optH };
+    bool yuvHot = (m_HoveredAction == ActionToggleYuv444);
+    drawRoundedRect(surf, yuvRect, 7.0f,
+                    m_PendingYuv444 ? SDL_Color{29, 78, 216, 235} : (yuvHot ? SDL_Color{51, 65, 85, 240} : SDL_Color{38, 48, 68, 230}),
+                    yuvHot ? SDL_Color{147, 197, 253, 255} : (m_PendingYuv444 ? SDL_Color{96, 165, 250, 220} : SDL_Color{71, 85, 105, 180}), 1.0f);
+    drawText(surf, m_FontSmall, m_PendingYuv444 ? "4:4:4 ON" : "4:4:4", {248, 250, 252, 255},
+             yuvRect.x + yuvRect.w / 2, yuvRect.y + yuvRect.h / 2, true, true);
+    m_Controls.append({ ActionToggleYuv444, yuvRect });
+
+    int applyX = yuvRect.x + yuvRect.w + 8;
+    int applyW = (streamCard.x + streamCard.w - 12) - applyX;
+    SDL_Rect applyRect = { applyX, optY, applyW, optH };
+    bool applyHot = (m_HoveredAction == ActionApplyReconnect);
+    SDL_Color applyBg = m_StreamSettingsDirty
+        ? (applyHot ? SDL_Color{22, 163, 74, 250} : SDL_Color{21, 128, 61, 240})
+        : (applyHot ? SDL_Color{51, 65, 85, 240} : SDL_Color{38, 48, 68, 225});
+    SDL_Color applyBd = m_StreamSettingsDirty
+        ? SDL_Color{134, 239, 172, 255}
+        : (applyHot ? SDL_Color{147, 197, 253, 255} : SDL_Color{71, 85, 105, 180});
+    drawRoundedRect(surf, applyRect, 7.0f, applyBg, applyBd, m_StreamSettingsDirty ? 1.5f : 1.0f);
+    drawText(surf, m_FontSmall, m_StreamSettingsDirty ? "Apply & Reconnect *" : "Apply & Reconnect",
+             {255, 255, 255, 255}, applyRect.x + applyRect.w / 2, applyRect.y + applyRect.h / 2, true, true);
+    m_Controls.append({ ActionApplyReconnect, applyRect });
+
+    curY += 158;
 
     // --- 2x2 Quick Toggle Tiles ---
     bool statsOn = Session::get()->getOverlayManager().isOverlayEnabled(Overlay::OverlayDebug);
@@ -710,6 +803,148 @@ void QuickMenu::updateVolumeFromSurfaceX(int surfX)
     }
 }
 
+void QuickMenu::loadPendingStreamSettings()
+{
+    StreamingPreferences* prefs = Session::get() ? Session::get()->getPreferences() : StreamingPreferences::get();
+    if (prefs == nullptr) {
+        return;
+    }
+
+    m_PendingWidth = prefs->width;
+    m_PendingHeight = prefs->height;
+    m_PendingFps = prefs->fps;
+    m_PendingBitrateKbps = prefs->bitrateKbps;
+    m_PendingHdr = prefs->enableHdr;
+    m_PendingYuv444 = prefs->enableYUV444;
+    m_StreamSettingsDirty = false;
+
+    m_ResOptions.clear();
+    const ResOption kStandardRes[] = {
+        { 1280, 720 },
+        { 1920, 1080 },
+        { 2560, 1440 },
+        { 2560, 1600 },
+        { 3440, 1440 },
+        { 3840, 2160 }
+    };
+    auto addUniqueRes = [&](int w, int h) {
+        if (w <= 0 || h <= 0) return;
+        for (const ResOption& r : m_ResOptions) {
+            if (r.w == w && r.h == h) return;
+        }
+        m_ResOptions.append({ w, h });
+    };
+
+    for (const ResOption& r : kStandardRes) {
+        addUniqueRes(r.w, r.h);
+    }
+
+    // Include desktop native resolution of display 0
+    SDL_DisplayMode desktopMode;
+    if (SDL_GetDesktopDisplayMode(0, &desktopMode) == 0) {
+        addUniqueRes(desktopMode.w, desktopMode.h);
+    }
+
+    // Ensure current configured resolution is in the list
+    addUniqueRes(m_PendingWidth, m_PendingHeight);
+
+    std::sort(m_ResOptions.begin(), m_ResOptions.end(), [](const ResOption& a, const ResOption& b) {
+        if (a.w * a.h != b.w * b.h) return a.w * a.h < b.w * b.h;
+        return a.w < b.w;
+    });
+}
+
+void QuickMenu::stepResolution(int delta)
+{
+    if (m_ResOptions.isEmpty()) {
+        return;
+    }
+
+    int curIdx = 0;
+    for (int i = 0; i < m_ResOptions.size(); i++) {
+        if (m_ResOptions[i].w == m_PendingWidth && m_ResOptions[i].h == m_PendingHeight) {
+            curIdx = i;
+            break;
+        }
+    }
+
+    int nextIdx = (curIdx + delta + m_ResOptions.size()) % m_ResOptions.size();
+    m_PendingWidth = m_ResOptions[nextIdx].w;
+    m_PendingHeight = m_ResOptions[nextIdx].h;
+
+    StreamingPreferences* prefs = Session::get() ? Session::get()->getPreferences() : StreamingPreferences::get();
+    if (prefs && prefs->autoAdjustBitrate) {
+        m_PendingBitrateKbps = StreamingPreferences::getDefaultBitrate(m_PendingWidth, m_PendingHeight, m_PendingFps, m_PendingYuv444);
+    }
+    m_StreamSettingsDirty = true;
+    renderPanel();
+}
+
+void QuickMenu::stepFps(int delta)
+{
+    static const int kFpsList[] = { 30, 60, 90, 120, 144, 165, 240 };
+    constexpr int kCount = static_cast<int>(SDL_arraysize(kFpsList));
+
+    int curIdx = 1; // default 60
+    for (int i = 0; i < kCount; i++) {
+        if (kFpsList[i] == m_PendingFps) {
+            curIdx = i;
+            break;
+        }
+        if (kFpsList[i] > m_PendingFps) {
+            curIdx = i;
+            break;
+        }
+    }
+
+    int nextIdx = (curIdx + delta + kCount) % kCount;
+    m_PendingFps = kFpsList[nextIdx];
+
+    StreamingPreferences* prefs = Session::get() ? Session::get()->getPreferences() : StreamingPreferences::get();
+    if (prefs && prefs->autoAdjustBitrate) {
+        m_PendingBitrateKbps = StreamingPreferences::getDefaultBitrate(m_PendingWidth, m_PendingHeight, m_PendingFps, m_PendingYuv444);
+    }
+    m_StreamSettingsDirty = true;
+    renderPanel();
+}
+
+void QuickMenu::stepBitrate(int delta)
+{
+    StreamingPreferences* prefs = Session::get() ? Session::get()->getPreferences() : StreamingPreferences::get();
+    int maxKbps = (prefs && prefs->unlockBitrate) ? 500000 : 150000;
+    int stepKbps = (m_PendingBitrateKbps < 20000) ? 2000 : ((m_PendingBitrateKbps < 100000) ? 10000 : 25000);
+    if (delta < 0 && m_PendingBitrateKbps <= 20000) {
+        stepKbps = 2000;
+    }
+    else if (delta < 0 && m_PendingBitrateKbps <= 100000) {
+        stepKbps = 10000;
+    }
+
+    m_PendingBitrateKbps = std::clamp(m_PendingBitrateKbps + delta * stepKbps, 2000, maxKbps);
+    m_StreamSettingsDirty = true;
+    renderPanel();
+}
+
+void QuickMenu::applyStreamSettingsAndReconnect()
+{
+    StreamingPreferences* prefs = Session::get() ? Session::get()->getPreferences() : StreamingPreferences::get();
+    if (prefs == nullptr || Session::get() == nullptr) {
+        return;
+    }
+
+    prefs->width = m_PendingWidth;
+    prefs->height = m_PendingHeight;
+    prefs->fps = m_PendingFps;
+    prefs->bitrateKbps = m_PendingBitrateKbps;
+    prefs->enableHdr = m_PendingHdr;
+    prefs->enableYUV444 = m_PendingYuv444;
+    prefs->save();
+
+    m_StreamSettingsDirty = false;
+    close();
+    Session::get()->requestReconnect();
+}
+
 void QuickMenu::executeAction(ActionId action)
 {
     if (Session::get() == nullptr) {
@@ -774,6 +1009,40 @@ void QuickMenu::executeAction(ActionId action)
     case ActionQuitApp:
         close();
         m_InputHandler->triggerQuickAction(SdlInputHandler::QuickActionQuitApp);
+        break;
+    case ActionResPrev:
+        stepResolution(-1);
+        break;
+    case ActionResNext:
+        stepResolution(1);
+        break;
+    case ActionFpsPrev:
+        stepFps(-1);
+        break;
+    case ActionFpsNext:
+        stepFps(1);
+        break;
+    case ActionBitratePrev:
+        stepBitrate(-1);
+        break;
+    case ActionBitrateNext:
+        stepBitrate(1);
+        break;
+    case ActionToggleHdr:
+        m_PendingHdr = !m_PendingHdr;
+        m_StreamSettingsDirty = true;
+        renderPanel();
+        break;
+    case ActionToggleYuv444:
+        m_PendingYuv444 = !m_PendingYuv444;
+        if (Session::get() && Session::get()->getPreferences() && Session::get()->getPreferences()->autoAdjustBitrate) {
+            m_PendingBitrateKbps = StreamingPreferences::getDefaultBitrate(m_PendingWidth, m_PendingHeight, m_PendingFps, m_PendingYuv444);
+        }
+        m_StreamSettingsDirty = true;
+        renderPanel();
+        break;
+    case ActionApplyReconnect:
+        applyStreamSettingsAndReconnect();
         break;
     default:
         break;

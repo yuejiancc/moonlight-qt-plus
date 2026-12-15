@@ -27,7 +27,16 @@ public:
         ActionDisconnect,
         ActionQuitApp,
         ActionFloatingBall,
-        ActionDragHeader
+        ActionDragHeader,
+        ActionResPrev,
+        ActionResNext,
+        ActionFpsPrev,
+        ActionFpsNext,
+        ActionBitratePrev,
+        ActionBitrateNext,
+        ActionToggleHdr,
+        ActionToggleYuv444,
+        ActionApplyReconnect
     };
 
     explicit QuickMenu(SdlInputHandler* inputHandler);
@@ -69,6 +78,16 @@ private:
     ActionId hitTest(int surfX, int surfY) const;
     void executeAction(ActionId action);
     void updateVolumeFromSurfaceX(int surfX);
+    void loadPendingStreamSettings();
+    void stepResolution(int delta);
+    void stepFps(int delta);
+    void stepBitrate(int delta);
+    void applyStreamSettingsAndReconnect();
+
+    struct ResOption {
+        int w;
+        int h;
+    };
 
     SdlInputHandler* m_InputHandler;
     bool m_ShowFloatingBall;
@@ -87,6 +106,15 @@ private:
     int m_PosY;
     ActionId m_HoveredAction;
     int m_SelectedIndex; // Keyboard/gamepad focus index
+
+    QVector<ResOption> m_ResOptions;
+    int m_PendingWidth;
+    int m_PendingHeight;
+    int m_PendingFps;
+    int m_PendingBitrateKbps;
+    bool m_PendingHdr;
+    bool m_PendingYuv444;
+    bool m_StreamSettingsDirty;
 
     int m_SurfaceWidth;
     int m_SurfaceHeight;

@@ -3,6 +3,7 @@
 New features:
 * Added bottom-right **Moonlight Plus** floating version badge in main UI (toggleable in Settings) and full Chinese localization for all Moonlight Plus settings & App Library enhancements
 * Added **draggable Floating Action Ball (`M+`)** and **draggable frosted dark-glass Quick Control Panel** in-stream (drag ball or panel header anywhere on screen, with full mouse click/hover/drag support, keyboard & gamepad navigation, and auto mouse-capture release/restore)
+* Added interactive in-panel **Stream Settings** (`Resolution`, `Refresh Rate / FPS`, `Bitrate`, `HDR`, `YUV 4:4:4`) with one-click **Apply & Reconnect** to seamlessly resume the current app with the new stream parameters
 * Added interactive in-panel **Audio Volume Slider (`0%–200%`)**, Mute pill button, 2×2 quick toggles (`Stats HUD`, `Mouse Mode`, `Fullscreen`, `Input Grab`), one-click host shortcuts (`Win+D`, `Alt+Tab`, `Paste Text`), and `Disconnect` / `Quit Host App` buttons
 * Added Streaming Profiles & one-click Quick Presets (`LAN 4K 120Hz HDR`, `WAN Low Latency`, `Remote Office 4:4:4`, `Competitive 144Hz`) with per-host profile binding
 * Added customizable in-stream hotkey modifier (`Ctrl+Alt+Shift`, `Ctrl+Alt`, `Alt+Shift`) and per-action key bindings
