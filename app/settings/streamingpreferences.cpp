@@ -58,6 +58,7 @@
 #define SER_AUDIOMUTED "audiomuted"
 #define SER_AUDIODEVICE "audiodevice"
 #define SER_ENHANCEDPERFOVERLAY "enhancedperfoverlay"
+#define SER_TOPSTATUSBAR "topstatusbar"
 #define SER_SHOWFLOATINGBALL "showfloatingball"
 #define SER_SHOWPLUSBADGE "showplusbadge"
 #define SER_REQUESTVIRTUALDISPLAY "requestvirtualdisplay"
@@ -202,6 +203,7 @@ void StreamingPreferences::loadFromSettings(QSettings& settings)
     audioMuted = settings.value(SER_AUDIOMUTED, false).toBool();
     audioDevice = settings.value(SER_AUDIODEVICE, QString()).toString();
     enhancedPerfOverlay = settings.value(SER_ENHANCEDPERFOVERLAY, true).toBool();
+    topStatusBar = settings.value(SER_TOPSTATUSBAR, true).toBool();
     showFloatingBall = settings.value(SER_SHOWFLOATINGBALL, true).toBool();
     showPlusBadge = settings.value(SER_SHOWPLUSBADGE, true).toBool();
     requestVirtualDisplay = settings.value(SER_REQUESTVIRTUALDISPLAY, false).toBool();
@@ -417,6 +419,7 @@ void StreamingPreferences::saveToSettings(QSettings& settings) const
     settings.setValue(SER_AUDIOMUTED, audioMuted);
     settings.setValue(SER_AUDIODEVICE, audioDevice);
     settings.setValue(SER_ENHANCEDPERFOVERLAY, enhancedPerfOverlay);
+    settings.setValue(SER_TOPSTATUSBAR, topStatusBar);
     settings.setValue(SER_SHOWFLOATINGBALL, showFloatingBall);
     settings.setValue(SER_SHOWPLUSBADGE, showPlusBadge);
     settings.setValue(SER_REQUESTVIRTUALDISPLAY, requestVirtualDisplay);
@@ -474,6 +477,7 @@ void StreamingPreferences::emitAllChanged()
     emit audioMutedChanged();
     emit audioDeviceChanged();
     emit enhancedPerfOverlayChanged();
+    emit topStatusBarChanged();
     emit showFloatingBallChanged();
     emit showPlusBadgeChanged();
     emit requestVirtualDisplayChanged();

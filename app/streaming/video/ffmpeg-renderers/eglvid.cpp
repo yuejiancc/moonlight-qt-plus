@@ -209,6 +209,11 @@ void EGLRenderer::renderOverlay(Overlay::OverlayType type, int viewportWidth, in
         // places the origin in the lower-left corner instead of the upper-left.
         int customX = 0, customY = 0;
         if (Session::get() != nullptr &&
+            Session::get()->getOverlayManager().isOverlayTopCenter(type)) {
+            overlayRect.x = SDL_max(0, (viewportWidth - newSurface->w) / 2);
+            overlayRect.y = SDL_max(0, viewportHeight - newSurface->h - 8);
+        }
+        else if (Session::get() != nullptr &&
             Session::get()->getOverlayManager().getOverlayPosition(type, customX, customY)) {
             overlayRect.x = SDL_clamp(customX, 0, SDL_max(0, viewportWidth - newSurface->w));
             overlayRect.y = SDL_clamp(viewportHeight - customY - newSurface->h, 0, SDL_max(0, viewportHeight - newSurface->h));

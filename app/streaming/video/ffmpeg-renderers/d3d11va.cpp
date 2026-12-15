@@ -1188,6 +1188,11 @@ bool D3D11VARenderer::createOverlayVertexBuffer(Overlay::OverlayType type, int w
 
     int customX = 0, customY = 0;
     if (Session::get() != nullptr &&
+        Session::get()->getOverlayManager().isOverlayTopCenter(type)) {
+        renderRect.x = SDL_max(0, ((int)m_DisplayWidth - width) / 2);
+        renderRect.y = SDL_max(0, (int)m_DisplayHeight - height - 8);
+    }
+    else if (Session::get() != nullptr &&
         Session::get()->getOverlayManager().getOverlayPosition(type, customX, customY)) {
         renderRect.x = SDL_clamp(customX, 0, SDL_max(0, (int)m_DisplayWidth - width));
         renderRect.y = SDL_clamp((int)m_DisplayHeight - customY - height, 0, SDL_max(0, (int)m_DisplayHeight - height));

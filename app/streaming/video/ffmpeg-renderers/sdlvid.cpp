@@ -241,6 +241,13 @@ void SdlRenderer::renderOverlay(Overlay::OverlayType type)
 
             int customX = 0, customY = 0;
             if (Session::get() != nullptr &&
+                Session::get()->getOverlayManager().isOverlayTopCenter(type)) {
+                SDL_Rect viewportRect;
+                SDL_RenderGetViewport(m_Renderer, &viewportRect);
+                m_OverlayRects[type].x = SDL_max(0, (viewportRect.w - newSurface->w) / 2);
+                m_OverlayRects[type].y = 8;
+            }
+            else if (Session::get() != nullptr &&
                 Session::get()->getOverlayManager().getOverlayPosition(type, customX, customY)) {
                 SDL_Rect viewportRect;
                 SDL_RenderGetViewport(m_Renderer, &viewportRect);

@@ -1070,6 +1070,11 @@ void PlVkRenderer::renderFrame(AVFrame *frame)
             overlayParts[i].src = { 0, 0, (float)m_Overlays[i].overlay.tex->params.w, (float)m_Overlays[i].overlay.tex->params.h };
             int customX = 0, customY = 0;
             if (Session::get() != nullptr &&
+                Session::get()->getOverlayManager().isOverlayTopCenter((Overlay::OverlayType)i)) {
+                overlayParts[i].dst.x0 = SDL_max(0.0f, (targetFrame.crop.x1 - overlayParts[i].src.x1) * 0.5f);
+                overlayParts[i].dst.y0 = 8.0f;
+            }
+            else if (Session::get() != nullptr &&
                 Session::get()->getOverlayManager().getOverlayPosition((Overlay::OverlayType)i, customX, customY)) {
                 overlayParts[i].dst.x0 = SDL_clamp((float)customX, 0.0f, SDL_max(0.0f, targetFrame.crop.x1 - overlayParts[i].src.x1));
                 overlayParts[i].dst.y0 = SDL_clamp((float)customY, 0.0f, SDL_max(0.0f, targetFrame.crop.y1 - overlayParts[i].src.y1));

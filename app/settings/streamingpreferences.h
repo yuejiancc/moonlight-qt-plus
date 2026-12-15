@@ -170,6 +170,7 @@ public:
     Q_PROPERTY(bool audioMuted MEMBER audioMuted NOTIFY audioMutedChanged)
     Q_PROPERTY(QString audioDevice MEMBER audioDevice NOTIFY audioDeviceChanged)
     Q_PROPERTY(bool enhancedPerfOverlay MEMBER enhancedPerfOverlay NOTIFY enhancedPerfOverlayChanged)
+    Q_PROPERTY(bool topStatusBar MEMBER topStatusBar NOTIFY topStatusBarChanged)
     Q_PROPERTY(bool showFloatingBall MEMBER showFloatingBall NOTIFY showFloatingBallChanged)
     Q_PROPERTY(bool showPlusBadge MEMBER showPlusBadge NOTIFY showPlusBadgeChanged)
     Q_PROPERTY(bool requestVirtualDisplay MEMBER requestVirtualDisplay NOTIFY requestVirtualDisplayChanged)
@@ -240,6 +241,7 @@ public:
     bool audioMuted;
     QString audioDevice;
     bool enhancedPerfOverlay;
+    bool topStatusBar;
     bool showFloatingBall;
     bool showPlusBadge;
     bool requestVirtualDisplay;
@@ -297,6 +299,7 @@ signals:
     void audioMutedChanged();
     void audioDeviceChanged();
     void enhancedPerfOverlayChanged();
+    void topStatusBarChanged();
     void showFloatingBallChanged();
     void showPlusBadgeChanged();
     void requestVirtualDisplayChanged();

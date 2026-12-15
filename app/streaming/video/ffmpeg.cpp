@@ -2147,27 +2147,97 @@ int FFmpegVideoDecoder::submitDecodeUnit(PDECODE_UNIT du)
             addVideoStats(m_LastWndVideoStats, lastTwoWndStats);
             addVideoStats(m_ActiveWndVideoStats, lastTwoWndStats);
 
-            stringifyVideoStats(lastTwoWndStats,
-                                Session::get()->getOverlayManager().getOverlayText(Overlay::OverlayDebug),
-                                Session::get()->getOverlayManager().getOverlayMaxTextLength());
-            if (Session::get()->getPreferences() && Session::get()->getPreferences()->enhancedPerfOverlay) {
-                char* overlayBuf = Session::get()->getOverlayManager().getOverlayText(Overlay::OverlayDebug);
-                int maxLen = Session::get()->getOverlayManager().getOverlayMaxTextLength();
-                size_t curLen = strlen(overlayBuf);
-                int vol = Session::get()->getAudioVolume();
-                bool muted = Session::get()->isUserAudioMuted();
-                QString menuKey = Session::get()->getPreferences()->hotkeyQuickMenu.toUpper();
-                if (menuKey.isEmpty()) {
-                    menuKey = "O";
+            StreamingPreferences* prefs = Session::get()->getPreferences();
+            if (prefs && prefs->topStatusBar) {
+                QVector<Overlay::OverlayManager::StatusBarSegment> segs;
+
+                int w = m_VideoDecoderCtx ? m_VideoDecoderCtx->width : prefs->width;
+                int h = m_VideoDecoderCtx ? m_VideoDecoderCtx->height : prefs->height;
+                int targetFps = lastTwoWndStats.totalFps > 0 ? qRound(lastTwoWndStats.totalFps) : prefs->fps;
+                segs.append({ QString("%1x%2@%3").arg(w).arg(h).arg(targetFps), {248, 250, 252, 255} });
+
+                QString codecShort;
+                switch (m_VideoFormat) {
+                case VIDEO_FORMAT_H264:            codecShort = "H.264"; break;
+                case VIDEO_FORMAT_H264_HIGH8_444:  codecShort = "H.264 4:4:4"; break;
+                case VIDEO_FORMAT_H265:            codecShort = "HEVC"; break;
+                case VIDEO_FORMAT_H265_REXT8_444:  codecShort = "HEVC 4:4:4"; break;
+                case VIDEO_FORMAT_H265_MAIN10:     codecShort = LiGetCurrentHostDisplayHdrMode() ? "HEVC HDR10" : "HEVC 10-bit"; break;
+                case VIDEO_FORMAT_H265_REXT10_444: codecShort = LiGetCurrentHostDisplayHdrMode() ? "HEVC HDR10 4:4:4" : "HEVC 4:4:4"; break;
+                case VIDEO_FORMAT_AV1_MAIN8:       codecShort = "AV1"; break;
+                case VIDEO_FORMAT_AV1_HIGH8_444:   codecShort = "AV1 4:4:4"; break;
+                case VIDEO_FORMAT_AV1_MAIN10:      codecShort = LiGetCurrentHostDisplayHdrMode() ? "AV1 HDR10" : "AV1 10-bit"; break;
+                case VIDEO_FORMAT_AV1_HIGH10_444:  codecShort = LiGetCurrentHostDisplayHdrMode() ? "AV1 HDR10 4:4:4" : "AV1 4:4:4"; break;
+                default:                           codecShort = "VIDEO"; break;
                 }
-                snprintf(overlayBuf + curLen,
-                         maxLen > (int)curLen ? (size_t)(maxLen - curLen) : 0,
-                         "Audio: %d%%%s | Quick Menu: +%s\n",
-                         vol,
-                         muted ? " (MUTED)" : "",
-                         menuKey.toUtf8().constData());
+                segs.append({ codecShort, {226, 232, 240, 255} });
+
+                int rxFps = qRound(lastTwoWndStats.receivedFps);
+                int rdFps = qRound(lastTwoWndStats.renderedFps);
+                segs.append({ QString("Rx %1 / Rd %2 FPS").arg(rxFps).arg(rdFps), {103, 232, 249, 255} });
+
+                float dropPct = lastTwoWndStats.totalFrames > 0
+                    ? (float)lastTwoWndStats.networkDroppedFrames / lastTwoWndStats.totalFrames * 100.0f
+                    : 0.0f;
+                SDL_Color dropColor = dropPct >= 5.0f ? SDL_Color{248, 113, 113, 255}
+                    : (dropPct >= 1.0f ? SDL_Color{251, 191, 36, 255} : SDL_Color{74, 222, 128, 255});
+                segs.append({ QString("%1%").arg(dropPct, 0, 'f', 2), dropColor });
+
+                double bwMBs = m_BwTracker.GetAverageMbps() / 8.0;
+                segs.append({ QString("%1 MB/s").arg(bwMBs, 0, 'f', 2), {241, 245, 249, 255} });
+
+                if (lastTwoWndStats.lastRtt != 0) {
+                    segs.append({ QString("%1 +- %2 ms").arg(lastTwoWndStats.lastRtt).arg(lastTwoWndStats.lastRttVariance), {241, 245, 249, 255} });
+                }
+
+                if (lastTwoWndStats.decodedFrames > 0) {
+                    double decMs = (double)(lastTwoWndStats.totalDecodeTimeUs / 1000.0) / lastTwoWndStats.decodedFrames;
+                    segs.append({ QString("Dec %1 ms").arg(decMs, 0, 'f', 2), {165, 180, 252, 255} });
+                }
+
+                if (lastTwoWndStats.framesWithHostProcessingLatency > 0) {
+                    float hostMs = (float)lastTwoWndStats.totalHostProcessingLatency / 10.0f / lastTwoWndStats.framesWithHostProcessingLatency;
+                    segs.append({ QString("Host %1 ms").arg(hostMs, 0, 'f', 1), {45, 212, 191, 255} });
+                }
+
+                int batPct = -1;
+                SDL_GetPowerInfo(nullptr, &batPct);
+                if (batPct >= 0 && batPct <= 100) {
+                    segs.append({ QString("Bat %1%").arg(batPct), {134, 239, 172, 255} });
+                }
+                else {
+                    int vol = Session::get()->getAudioVolume();
+                    bool muted = Session::get()->isUserAudioMuted();
+                    segs.append({ muted ? QString("Muted") : QString("Vol %1%").arg(vol),
+                                  muted ? SDL_Color{248, 113, 113, 255} : SDL_Color{134, 239, 172, 255} });
+                }
+
+                Session::get()->getOverlayManager().updateTopStatusBar(Overlay::OverlayDebug, segs);
             }
-            Session::get()->getOverlayManager().setOverlayTextUpdated(Overlay::OverlayDebug);
+            else {
+                Session::get()->getOverlayManager().setOverlayTopCenter(Overlay::OverlayDebug, false);
+                stringifyVideoStats(lastTwoWndStats,
+                                    Session::get()->getOverlayManager().getOverlayText(Overlay::OverlayDebug),
+                                    Session::get()->getOverlayManager().getOverlayMaxTextLength());
+                if (prefs && prefs->enhancedPerfOverlay) {
+                    char* overlayBuf = Session::get()->getOverlayManager().getOverlayText(Overlay::OverlayDebug);
+                    int maxLen = Session::get()->getOverlayManager().getOverlayMaxTextLength();
+                    size_t curLen = strlen(overlayBuf);
+                    int vol = Session::get()->getAudioVolume();
+                    bool muted = Session::get()->isUserAudioMuted();
+                    QString menuKey = prefs->hotkeyQuickMenu.toUpper();
+                    if (menuKey.isEmpty()) {
+                        menuKey = "O";
+                    }
+                    snprintf(overlayBuf + curLen,
+                             maxLen > (int)curLen ? (size_t)(maxLen - curLen) : 0,
+                             "Audio: %d%%%s | Quick Menu: +%s\n",
+                             vol,
+                             muted ? " (MUTED)" : "",
+                             menuKey.toUtf8().constData());
+                }
+                Session::get()->getOverlayManager().setOverlayTextUpdated(Overlay::OverlayDebug);
+            }
         }
 
         // Accumulate these values into the global stats

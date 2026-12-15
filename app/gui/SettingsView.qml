@@ -2010,6 +2010,14 @@ Flickable {
 
                 CheckBox {
                     width: parent.width
+                    text: settingsPage.t("顶部单行状态信息栏（Moonlight V+ 风格，可按 Stats HUD 开关）", qsTr("Top Compact Status Bar (Moonlight V+ style, toggled with Stats HUD)"))
+                    font.pointSize: 11
+                    checked: StreamingPreferences.topStatusBar
+                    onCheckedChanged: StreamingPreferences.topStatusBar = checked
+                }
+
+                CheckBox {
+                    width: parent.width
                     text: settingsPage.t("增强性能监控 HUD（显示音量与快捷菜单提示）", qsTr("Enhanced Performance HUD (show audio & quick menu hint)"))
                     font.pointSize: 11
                     checked: StreamingPreferences.enhancedPerfOverlay

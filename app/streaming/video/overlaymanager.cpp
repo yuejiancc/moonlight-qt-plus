@@ -1,15 +1,19 @@
 #include "overlaymanager.h"
 #include "path.h"
 
+#include <QFile>
 #include <QString>
 
+#include <algorithm>
+#include <cmath>
 #include <string.h>
 
 using namespace Overlay;
 
 OverlayManager::OverlayManager() :
     m_Renderer(nullptr),
-    m_FontData(Path::readDataFile("ModeSeven.ttf"))
+    m_FontData(Path::readDataFile("ModeSeven.ttf")),
+    m_StatusBarFont(nullptr)
 {
     memset(m_Overlays, 0, sizeof(m_Overlays));
 
@@ -41,6 +45,11 @@ OverlayManager::~OverlayManager()
         if (m_Overlays[i].font != nullptr) {
             TTF_CloseFont(m_Overlays[i].font);
         }
+    }
+
+    if (m_StatusBarFont != nullptr) {
+        TTF_CloseFont(m_StatusBarFont);
+        m_StatusBarFont = nullptr;
     }
 
     TTF_Quit();
@@ -145,6 +154,154 @@ bool OverlayManager::getOverlayPosition(OverlayType type, int& x, int& y) const
     x = m_Overlays[type].customX;
     y = m_Overlays[type].customY;
     return true;
+}
+
+void OverlayManager::setOverlayTopCenter(OverlayType type, bool topCenter)
+{
+    m_Overlays[type].topCenter = topCenter;
+}
+
+bool OverlayManager::isOverlayTopCenter(OverlayType type) const
+{
+    return m_Overlays[type].topCenter;
+}
+
+void OverlayManager::updateTopStatusBar(OverlayType type, const QVector<StatusBarSegment>& segments)
+{
+    if (!m_Overlays[type].enabled || segments.isEmpty()) {
+        return;
+    }
+
+    if (m_StatusBarFont == nullptr) {
+        static const char* kCandidates[] = {
+#if defined(Q_OS_WIN32)
+            "C:/Windows/Fonts/segoeuib.ttf",
+            "C:/Windows/Fonts/segoeui.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+#elif defined(Q_OS_DARWIN)
+            "/System/Library/Fonts/SFNS.ttf",
+            "/System/Library/Fonts/Helvetica.ttc",
+#else
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+#endif
+        };
+        for (const char* path : kCandidates) {
+            if (QFile::exists(QString::fromUtf8(path))) {
+                m_StatusBarFont = TTF_OpenFont(path, 15);
+                if (m_StatusBarFont != nullptr) {
+                    break;
+                }
+            }
+        }
+        if (m_StatusBarFont == nullptr && !m_FontData.isEmpty()) {
+            m_StatusBarFont = TTF_OpenFontRW(SDL_RWFromConstMem(m_FontData.constData(), m_FontData.size()), 1, 15);
+        }
+        if (m_StatusBarFont == nullptr) {
+            return;
+        }
+    }
+
+    QVector<SDL_Surface*> rendered;
+    rendered.reserve(segments.size());
+    int totalTextW = 0;
+    int maxTextH = 0;
+    const int segGap = 16;
+
+    for (const StatusBarSegment& seg : segments) {
+        if (seg.text.isEmpty()) {
+            continue;
+        }
+        SDL_Surface* s = TTF_RenderUTF8_Blended(m_StatusBarFont, seg.text.toUtf8().constData(), seg.color);
+        if (s != nullptr) {
+            rendered.append(s);
+            totalTextW += s->w;
+            if (s->h > maxTextH) {
+                maxTextH = s->h;
+            }
+        }
+    }
+
+    if (rendered.isEmpty()) {
+        return;
+    }
+
+    totalTextW += segGap * (rendered.size() - 1);
+
+    const int padX = 18;
+    const int padY = 6;
+    const int iconAreaW = 20; // Small M+ accent dot on the left
+    const int barW = totalTextW + padX * 2 + iconAreaW;
+    const int barH = std::max(30, maxTextH + padY * 2);
+
+    SDL_Surface* bar = SDL_CreateRGBSurfaceWithFormat(0, barW, barH, 32, SDL_PIXELFORMAT_ABGR8888);
+    if (bar == nullptr) {
+        for (SDL_Surface* s : rendered) SDL_FreeSurface(s);
+        return;
+    }
+
+    SDL_SetSurfaceBlendMode(bar, SDL_BLENDMODE_NONE);
+    SDL_FillRect(bar, nullptr, 0);
+
+    // Anti-aliased rounded pill backdrop (Moonlight V+ style)
+    const float radius = 8.0f;
+    const float halfW = barW * 0.5f;
+    const float halfH = barH * 0.5f;
+    const float cx = halfW;
+    const float cy = halfH;
+
+    for (int y = 0; y < barH; y++) {
+        Uint32* row = reinterpret_cast<Uint32*>(static_cast<Uint8*>(bar->pixels) + y * bar->pitch);
+        float qy = std::fabs((y + 0.5f) - cy) - (halfH - radius);
+        for (int x = 0; x < barW; x++) {
+            float qx = std::fabs((x + 0.5f) - cx) - (halfW - radius);
+            float dx = std::max(qx, 0.0f);
+            float dy = std::max(qy, 0.0f);
+            float dist = std::sqrt(dx * dx + dy * dy) + std::min(std::max(qx, qy), 0.0f) - radius;
+            float cov = std::clamp(0.5f - dist, 0.0f, 1.0f);
+            if (cov <= 0.0f) {
+                continue;
+            }
+            float innerCov = std::clamp(0.5f - (dist + 1.0f), 0.0f, 1.0f);
+            if (innerCov > 0.5f) {
+                row[x] = SDL_MapRGBA(bar->format, 22, 26, 36, static_cast<Uint8>(198 * cov));
+            }
+            else {
+                row[x] = SDL_MapRGBA(bar->format, 100, 116, 139, static_cast<Uint8>(165 * cov));
+            }
+        }
+    }
+
+    // Small warm moon/orb accent on the left like Moonlight V+
+    const float orbCx = padX + 5.0f;
+    const float orbCy = barH * 0.5f;
+    const float orbR = 5.5f;
+    for (int y = std::max(0, static_cast<int>(orbCy - orbR - 2)); y <= std::min(barH - 1, static_cast<int>(orbCy + orbR + 2)); y++) {
+        Uint32* row = reinterpret_cast<Uint32*>(static_cast<Uint8*>(bar->pixels) + y * bar->pitch);
+        float dy = (y + 0.5f) - orbCy;
+        for (int x = std::max(0, static_cast<int>(orbCx - orbR - 2)); x <= std::min(barW - 1, static_cast<int>(orbCx + orbR + 2)); x++) {
+            float dx = (x + 0.5f) - orbCx;
+            float d = std::sqrt(dx * dx + dy * dy) - orbR;
+            float cov = std::clamp(0.5f - d, 0.0f, 1.0f);
+            if (cov > 0.1f) {
+                row[x] = SDL_MapRGBA(bar->format, 251, 191, 36, static_cast<Uint8>(245 * cov));
+            }
+        }
+    }
+
+    int curX = padX + iconAreaW;
+    for (int i = 0; i < rendered.size(); i++) {
+        SDL_Surface* s = rendered[i];
+        SDL_SetSurfaceBlendMode(s, SDL_BLENDMODE_BLEND);
+        SDL_Rect dst = { curX, (barH - s->h) / 2, s->w, s->h };
+        SDL_BlitSurface(s, nullptr, bar, &dst);
+        curX += s->w + segGap;
+        SDL_FreeSurface(s);
+    }
+
+    m_Overlays[type].topCenter = true;
+    setCustomOverlaySurface(type, bar);
 }
 
 SDL_Color OverlayManager::getOverlayColor(OverlayType type)
