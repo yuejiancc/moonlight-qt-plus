@@ -1,12 +1,12 @@
 #include "touchpadgesture.h"
 
 #include <Limelight.h>
-#include <SDL_syswm.h>
 #include <QSettings>
 #include <cmath>
 #include <vector>
 
 #if defined(Q_OS_WIN32)
+#include <SDL_syswm.h>
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #include <hidsdi.h>
