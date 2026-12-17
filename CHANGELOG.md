@@ -2,6 +2,12 @@
 
 All notable changes to **Moonlight Qt Plus (`moonlight-qt-plus`)** are documented in this file.
 
+## [v6.2.5] - 2026-12-17
+
+### Fixed & Changed
+- **Fixed 2-Finger Scrolling Interference on Remote Host**: Added strict 2-finger scroll vs. pinch disambiguation (`TwoFingerMode::Undecided / Scrolling / Zooming`) in `TouchpadGestureHandler`. Normal 2-finger vertical/horizontal scrolling now passes through completely untouched without being suppressed or misclassified as pinch zoom; `Ctrl + Scroll` zoom and wheel suppression only activate on deliberate opposing pinch/spread gestures.
+- **Simplified Local Touchpad Gesture Setup on Windows**: Removed the registry-only auto-disable toggle (since Windows 10/11 Explorer caches 3/4-finger touchpad settings in memory and ignores `WM_SETTINGCHANGE` without restarting `explorer.exe`), while retaining the direct **Touchpad Settings (`ms-settings:devices-touchpad`)** shortcut button in Input Settings and keeping startup recovery for any prior backup.
+
 ## [v6.2.4] - 2026-12-17
 
 ### Fixed

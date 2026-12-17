@@ -640,32 +640,26 @@ void QuickMenu::renderPanel()
 
     curY += tileH * 2 + gap + 12;
 
-    // --- Host Shortcuts Row (4 pills: Win+D / Alt+Tab / Paste / Lock Pad) ---
-    drawText(surf, m_FontSmall, "HOST SHORTCUTS & TOUCHPAD", {148, 163, 184, 255}, contentX, curY);
+    // --- Host Shortcuts Row (3 pills: Win+D / Alt+Tab / Paste Text) ---
+    drawText(surf, m_FontSmall, "HOST SHORTCUTS", {148, 163, 184, 255}, contentX, curY);
     curY += 20;
 
-    bool padLocked = m_InputHandler->isLocalTouchpadGesturesDisabled();
-    struct PillSpec { ActionId id; QString label; bool active; };
-    const PillSpec pills[4] = {
-        { ActionSendWinD, "Win+D", false },
-        { ActionSendAltTab, "Alt+Tab", false },
-        { ActionPasteClipboard, "Paste", false },
-        { ActionToggleLocalGestures, padLocked ? "Pad Locked" : "Lock Pad", padLocked }
+    struct PillSpec { ActionId id; QString label; };
+    const PillSpec pills[3] = {
+        { ActionSendWinD, "Win+D" },
+        { ActionSendAltTab, "Alt+Tab" },
+        { ActionPasteClipboard, "Paste Text" }
     };
 
-    const int pillGap = 6;
-    const int pillW = (contentW - pillGap * 3) / 4;
+    const int pillGap = 8;
+    const int pillW = (contentW - pillGap * 2) / 3;
     const int pillH = 34;
 
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 3; i++) {
         SDL_Rect r = { contentX + i * (pillW + pillGap), curY, pillW, pillH };
         bool hot = (m_HoveredAction == pills[i].id || kNavigableActions[m_SelectedIndex] == pills[i].id);
-        SDL_Color bg = pills[i].active
-            ? (hot ? SDL_Color{37, 99, 235, 245} : SDL_Color{29, 78, 216, 230})
-            : (hot ? SDL_Color{51, 65, 85, 245} : SDL_Color{30, 38, 56, 230});
-        SDL_Color bd = hot
-            ? SDL_Color{147, 197, 253, 255}
-            : (pills[i].active ? SDL_Color{96, 165, 250, 220} : SDL_Color{62, 76, 102, 190});
+        SDL_Color bg = hot ? SDL_Color{51, 65, 85, 245} : SDL_Color{30, 38, 56, 230};
+        SDL_Color bd = hot ? SDL_Color{147, 197, 253, 255} : SDL_Color{62, 76, 102, 190};
         drawRoundedRect(surf, r, 9.0f, bg, bd, hot ? 1.6f : 1.0f);
         drawText(surf, m_FontSmall, pills[i].label, {241, 245, 249, 255},
                  r.x + r.w / 2, r.y + r.h / 2, true, true);
@@ -1054,10 +1048,6 @@ void QuickMenu::executeAction(ActionId action)
         break;
     case ActionApplyReconnect:
         applyStreamSettingsAndReconnect();
-        break;
-    case ActionToggleLocalGestures:
-        m_InputHandler->toggleLocalTouchpadGestures();
-        renderPanel();
         break;
     default:
         break;

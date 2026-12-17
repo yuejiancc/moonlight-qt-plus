@@ -56,8 +56,8 @@ LRESULT CALLBACK TouchpadSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 #endif
 
 TouchpadGestureHandler::TouchpadGestureHandler(bool enabled, bool disableLocalGestures)
-    : m_Enabled(enabled || disableLocalGestures),
-      m_DisableLocalGesturesPref(disableLocalGestures),
+    : m_Enabled(enabled),
+      m_DisableLocalGesturesPref(false),
       m_LocalGesturesSuppressed(false),
       m_RawInputRegistered(false),
       m_LoggedFirstHidPacket(false),
@@ -66,7 +66,10 @@ TouchpadGestureHandler::TouchpadGestureHandler(bool enabled, bool disableLocalGe
       m_AttachedHwnd(nullptr),
       m_ExpectedFrameContacts(0),
       m_LastRawReportMs(0),
-      m_PinchTracking(false),
+      m_TwoFingerMode(TwoFingerMode::None),
+      m_TwoFingerStartDist(0.0f),
+      m_TwoFingerStartCx(0.0f),
+      m_TwoFingerStartCy(0.0f),
       m_LastPinchDist(0.0f),
       m_PinchAccumDist(0.0f),
       m_ThreeFingerTracking(false),
@@ -78,6 +81,7 @@ TouchpadGestureHandler::TouchpadGestureHandler(bool enabled, bool disableLocalGe
       m_AltTabAnchorX(0.0f),
       m_SuppressPointerUntilMs(0)
 {
+    Q_UNUSED(disableLocalGestures);
 }
 
 TouchpadGestureHandler::~TouchpadGestureHandler()
@@ -294,7 +298,7 @@ bool TouchpadGestureHandler::shouldSuppressPointerInput() const
     if (m_LastRawReportMs != 0 && SDL_TICKS_PASSED(SDL_GetTicks(), m_LastRawReportMs + 250)) {
         return false;
     }
-    if (m_ThreeFingerTracking || m_AltTabActive || m_PinchTracking) {
+    if (m_ThreeFingerTracking || m_AltTabActive || m_TwoFingerMode == TwoFingerMode::Zooming) {
         return true;
     }
     if (m_SuppressPointerUntilMs != 0 && !SDL_TICKS_PASSED(SDL_GetTicks(), m_SuppressPointerUntilMs)) {
@@ -375,7 +379,10 @@ void TouchpadGestureHandler::resetAndReleaseModifiers()
     m_ExpectedFrameContacts = 0;
     m_PendingFrameContacts.clear();
     m_RawActiveContacts.clear();
-    m_PinchTracking = false;
+    m_TwoFingerMode = TwoFingerMode::None;
+    m_TwoFingerStartDist = 0.0f;
+    m_TwoFingerStartCx = 0.0f;
+    m_TwoFingerStartCy = 0.0f;
     m_LastPinchDist = 0.0f;
     m_PinchAccumDist = 0.0f;
     m_ActiveFingers.clear();
@@ -432,7 +439,7 @@ void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& 
     const int count = m_RawActiveContacts.size();
 
     if (count == 0) {
-        if (m_ThreeFingerTracking || m_AltTabActive || m_PinchTracking || m_InjectedModifiers != 0) {
+        if (m_ThreeFingerTracking || m_AltTabActive || m_TwoFingerMode == TwoFingerMode::Zooming || m_InjectedModifiers != 0) {
             m_SuppressPointerUntilMs = SDL_GetTicks() + 140;
         }
         resetAndReleaseModifiers();
@@ -441,7 +448,7 @@ void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& 
 
     // --- 3-finger swipe recognition ---
     if (count >= 3) {
-        m_PinchTracking = false;
+        m_TwoFingerMode = TwoFingerMode::None;
         m_PinchAccumDist = 0.0f;
 
         float cx = 0.0f, cy = 0.0f;
@@ -506,7 +513,7 @@ void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& 
         return;
     }
 
-    // --- 2-finger pinch zoom recognition ---
+    // --- 2-finger pinch zoom recognition (strictly separated from 2-finger scroll) ---
     if (count == 2 && !m_ThreeFingerTracking && !m_AltTabActive) {
         auto it = m_RawActiveContacts.cbegin();
         FingerPos p0 = it.value();
@@ -516,12 +523,42 @@ void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& 
         float dx = p0.x - p1.x;
         float dy = p0.y - p1.y;
         float dist = std::sqrt(dx * dx + dy * dy);
+        float cx = 0.5f * (p0.x + p1.x);
+        float cy = 0.5f * (p0.y + p1.y);
 
-        if (!m_PinchTracking) {
-            m_PinchTracking = true;
+        if (m_TwoFingerMode == TwoFingerMode::None) {
+            m_TwoFingerMode = TwoFingerMode::Undecided;
+            m_TwoFingerStartDist = dist;
+            m_TwoFingerStartCx = cx;
+            m_TwoFingerStartCy = cy;
             m_LastPinchDist = dist;
             m_PinchAccumDist = 0.0f;
             return;
+        }
+
+        if (m_TwoFingerMode == TwoFingerMode::Scrolling) {
+            // Pure 2-finger scroll: never suppress mouse wheel or emit Ctrl+Scroll
+            return;
+        }
+
+        if (m_TwoFingerMode == TwoFingerMode::Undecided) {
+            float distChange = std::fabs(dist - m_TwoFingerStartDist);
+            float moveX = cx - m_TwoFingerStartCx;
+            float moveY = cy - m_TwoFingerStartCy;
+            float centroidMove = std::sqrt(moveX * moveX + moveY * moveY);
+
+            if (centroidMove >= 0.018f && centroidMove > distChange * 1.25f) {
+                m_TwoFingerMode = TwoFingerMode::Scrolling;
+                return;
+            }
+            if (distChange >= 0.045f && distChange > centroidMove * 1.5f) {
+                m_TwoFingerMode = TwoFingerMode::Zooming;
+                m_LastPinchDist = dist;
+                m_PinchAccumDist = (dist - m_TwoFingerStartDist);
+            }
+            else {
+                return;
+            }
         }
 
         float delta = dist - m_LastPinchDist;
@@ -541,8 +578,8 @@ void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& 
         return;
     }
 
-    // Fewer than 2 fingers: end pinch tracking
-    m_PinchTracking = false;
+    // Fewer than 2 fingers: end 2-finger tracking
+    m_TwoFingerMode = TwoFingerMode::None;
     m_PinchAccumDist = 0.0f;
 }
 

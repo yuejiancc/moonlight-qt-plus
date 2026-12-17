@@ -1,12 +1,11 @@
 **Moonlight Qt Plus ${TAG}** (`${VERSION} (based on Moonlight 6.2.0)`)
 
 ### 中文发布说明
-**Moonlight Qt Plus ${TAG}** 发布！本次更新**彻底修复了 Windows 精确式触控板（Precision Touchpad）多指手势无法传递至被控端的底层问题**。
+**Moonlight Qt Plus ${TAG}** 发布！本次更新**修复了双指上下滚动在被控端失效的问题**，并清理了 Windows 下无法静默生效的本地手势注册表开关。
 
 **本次修复与改进：**
-* **修复 Windows `WM_INPUT` 句柄失效问题**：此前通过 `SDL_SYSWMEVENT` 异步读取 `HRAWINPUT` 时，句柄已在 `DefWindowProc` 返回后被系统释放导致读取失败。现改为通过 Win32 **`SetWindowSubclass` 同步拦截 `WM_INPUT`**，实时解析原生 HID 触控板数据。
-* **兼容 Hybrid 多包模式精密触控板**：新增基于 `Contact ID` 与 `Tip Switch` 的多指帧重组逻辑，完整支持笔记本触控板分包上报的双指/三指触点，优化捏合缩放（`Ctrl + 滚轮`）与三指滑动（`Win+Tab`、`Win+D`、连续 `Alt+Tab`）灵敏度。
-* **禁用本地手势自动联动转发**：开启“一键禁用本地三指/四指触控板系统手势”或悬浮窗 **`Lock Pad`** 按钮时，自动开启“转发触控板手势至远程主机”，避免漏开导致手势无响应。
+* **修复被控端双指滚动失效**：在 `TouchpadGestureHandler` 中新增**双指滚动与双指捏合意图区分机制**（`Scrolling` vs `Zooming`）。普通双指上下/左右滑动不再被误判为捏合或屏蔽滚轮，完全保持原汁原味的远端滚动体验；仅在明确的张开/捏合手势时才触发 `Ctrl + 滚轮` 缩放。
+* **简化本地触控板手势配置**：因 Windows 10/11 的 `explorer.exe` 会在内存中缓存三指/四指手势设置（仅修改注册表不会立即生效），移除了无效的自动改注册表开关及悬浮窗 `Lock Pad` 按钮，保留「打开系统触摸板设置」一键直达按钮（在系统设置中将三指/四指手势设为「无」即可立即生效），同时保留启动自动恢复逻辑以兼容旧版本备份。
 
 ---
 
@@ -14,9 +13,8 @@
 **Moonlight Qt Plus ${TAG}** (`${VERSION} (based on Moonlight 6.2.0)`).
 
 **What's fixed in ${TAG}:**
-* **Root-Cause Fix for Windows Precision Touchpad Gesture Forwarding**: Replaced asynchronous `SDL_SYSWMEVENT` `WM_INPUT` handling (where `HRAWINPUT` becomes invalid once `DefWindowProc` returns) with a **synchronous Win32 `SetWindowSubclass` hook** to read live HID touchpad reports reliably.
-* **Hybrid Multi-Packet Precision Touchpad Support**: Added persistent contact tracking (`Contact ID` + `Tip Switch`) and multi-packet logical frame assembly for Windows 10/11 laptops, plus tuned thresholds for 2-finger pinch zoom (`Ctrl + Scroll`) and 3-finger swipes (`Win+Tab`, `Win+D`, continuous `Alt+Tab`).
-* **Auto-Link `Lock Pad` with Gesture Forwarding**: Enabling `Disable local Windows 3/4-finger touchpad gestures` (or `Lock Pad` in the Quick Control Panel) now automatically enables touchpad gesture forwarding.
+* **Fixed 2-Finger Scrolling on Remote Host**: Added strict 2-finger scroll vs. pinch zoom disambiguation (`Scrolling` vs. `Zooming`) in `TouchpadGestureHandler`. Normal 2-finger vertical/horizontal scrolling now passes through completely untouched; `Ctrl + Scroll` zoom and wheel suppression only trigger on deliberate pinch/spread motion.
+* **Cleaned Up Windows Local Touchpad Settings UI**: Removed the registry-only local gesture lock toggle (since Windows 10/11 Explorer caches 3/4-finger settings in memory and ignores `WM_SETTINGCHANGE`), keeping the one-click **Touchpad Settings** (`ms-settings:devices-touchpad`) shortcut button in Input Settings and startup backup recovery.
 
 ### Downloads / 下载
 * **Windows x64 Installer (Setup)**: [MoonlightQtPlusSetup-${VERSION}.exe](https://github.com/${REPO}/releases/download/${TAG}/MoonlightQtPlusSetup-${VERSION}.exe)

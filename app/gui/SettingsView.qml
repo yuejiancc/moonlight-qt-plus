@@ -1573,19 +1573,14 @@ Flickable {
                     visible: SystemProperties.hasDesktopEnvironment && Qt.platform.os === "windows"
                     spacing: 8
 
-                    CheckBox {
-                        id: disableLocalTouchpadGesturesCheck
+                    Label {
                         Layout.fillWidth: true
-                        text: settingsPage.t("串流时一键禁用本地三指/四指触控板系统手势（退出自动恢复）",
-                                             qsTr("Disable local Windows 3/4-finger touchpad gestures while streaming (auto-restore)"))
-                        font.pointSize: 11
-                        checked: StreamingPreferences.disableLocalTouchpadGestures
-                        onCheckedChanged: {
-                            StreamingPreferences.disableLocalTouchpadGestures = checked
-                            if (checked && !StreamingPreferences.forwardTouchpadGestures) {
-                                StreamingPreferences.forwardTouchpadGestures = true
-                            }
-                        }
+                        leftPadding: 34
+                        text: settingsPage.t("Windows 10/11 需在系统设置中将三指/四指手势设为「无」才能立即生效：",
+                                             qsTr("On Windows 10/11, set 3/4-finger gestures to 'Nothing' in System Settings for immediate effect:"))
+                        font.pointSize: 9
+                        color: "#90A4AE"
+                        wrapMode: Text.Wrap
                     }
 
                     Button {

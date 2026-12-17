@@ -97,8 +97,18 @@ private:
     QHash<uint32_t, FingerPos> m_RawActiveContacts;
     Uint32 m_LastRawReportMs;
 
-    // Pinch zoom state
-    bool m_PinchTracking;
+    enum class TwoFingerMode {
+        None,
+        Undecided,
+        Scrolling,
+        Zooming
+    };
+
+    // Pinch zoom state (disambiguated from 2-finger scroll)
+    TwoFingerMode m_TwoFingerMode;
+    float m_TwoFingerStartDist;
+    float m_TwoFingerStartCx;
+    float m_TwoFingerStartCy;
     float m_LastPinchDist;
     float m_PinchAccumDist;
 
