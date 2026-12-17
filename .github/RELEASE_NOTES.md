@@ -1,20 +1,22 @@
 **Moonlight Qt Plus ${TAG}** (`${VERSION} (based on Moonlight 6.2.0)`)
 
 ### 中文发布说明
-**Moonlight Qt Plus ${TAG}** 发布！本次更新新增**一键禁用本地 Windows 触控板三指/四指系统手势**开关（免管理员权限，退出自动恢复，异常崩溃重启自恢复）。
+**Moonlight Qt Plus ${TAG}** 发布！本次更新**彻底修复了 Windows 精确式触控板（Precision Touchpad）多指手势无法传递至被控端的底层问题**。
 
-**本次更新亮点：**
-* **一键禁用本地三指/四指触控板系统手势**：在“输入设置”中新增开关，同时在串流悬浮控制面板新增 **`Lock Pad` / `Pad Locked`** 实时切换按钮。开启后自动备份当前 `HKCU\...\PrecisionTouchPad` 原始设置并临时禁用本地三指/四指系统手势（避免串流时本地 Windows 抢先响应任务视图/切窗口），退出串流自动还原；即使发生异常崩溃，下次启动也会自动恢复原设置。
-* **一键跳转 Windows 触摸板设置**：在输入设置开关旁新增“打开系统触摸板设置”快捷按钮（`ms-settings:devices-touchpad`）作为兜底。
+**本次修复与改进：**
+* **修复 Windows `WM_INPUT` 句柄失效问题**：此前通过 `SDL_SYSWMEVENT` 异步读取 `HRAWINPUT` 时，句柄已在 `DefWindowProc` 返回后被系统释放导致读取失败。现改为通过 Win32 **`SetWindowSubclass` 同步拦截 `WM_INPUT`**，实时解析原生 HID 触控板数据。
+* **兼容 Hybrid 多包模式精密触控板**：新增基于 `Contact ID` 与 `Tip Switch` 的多指帧重组逻辑，完整支持笔记本触控板分包上报的双指/三指触点，优化捏合缩放（`Ctrl + 滚轮`）与三指滑动（`Win+Tab`、`Win+D`、连续 `Alt+Tab`）灵敏度。
+* **禁用本地手势自动联动转发**：开启“一键禁用本地三指/四指触控板系统手势”或悬浮窗 **`Lock Pad`** 按钮时，自动开启“转发触控板手势至远程主机”，避免漏开导致手势无响应。
 
 ---
 
 ### English Release Notes
 **Moonlight Qt Plus ${TAG}** (`${VERSION} (based on Moonlight 6.2.0)`).
 
-**What's new in ${TAG}:**
-* **One-Click Disable Local Windows 3/4-Finger Touchpad Gestures**: Added an opt-in switch in Input Settings and a live **`Lock Pad`** toggle pill in the in-stream Quick Control Panel. Automatically backs up and disables `HKCU\...\PrecisionTouchPad` 3/4-finger gestures (no UAC/admin required) while streaming, automatically restores them when streaming ends, and performs crash-safe recovery on next launch.
-* **Touchpad Settings Shortcut**: Added a direct `ms-settings:devices-touchpad` button in Input Settings.
+**What's fixed in ${TAG}:**
+* **Root-Cause Fix for Windows Precision Touchpad Gesture Forwarding**: Replaced asynchronous `SDL_SYSWMEVENT` `WM_INPUT` handling (where `HRAWINPUT` becomes invalid once `DefWindowProc` returns) with a **synchronous Win32 `SetWindowSubclass` hook** to read live HID touchpad reports reliably.
+* **Hybrid Multi-Packet Precision Touchpad Support**: Added persistent contact tracking (`Contact ID` + `Tip Switch`) and multi-packet logical frame assembly for Windows 10/11 laptops, plus tuned thresholds for 2-finger pinch zoom (`Ctrl + Scroll`) and 3-finger swipes (`Win+Tab`, `Win+D`, continuous `Alt+Tab`).
+* **Auto-Link `Lock Pad` with Gesture Forwarding**: Enabling `Disable local Windows 3/4-finger touchpad gestures` (or `Lock Pad` in the Quick Control Panel) now automatically enables touchpad gesture forwarding.
 
 ### Downloads / 下载
 * **Windows x64 Installer (Setup)**: [MoonlightQtPlusSetup-${VERSION}.exe](https://github.com/${REPO}/releases/download/${TAG}/MoonlightQtPlusSetup-${VERSION}.exe)

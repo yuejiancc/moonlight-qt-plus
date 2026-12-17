@@ -51,6 +51,15 @@
 	</screenshots>
 
 	<releases>
+		<release version="6.2.4" date="2026-12-17">
+			<description>
+				<p>Bug fixes:</p>
+				<ul>
+					<li>Fixed Windows Precision Touchpad Raw Input gesture capture using a synchronous Win32 SetWindowSubclass hook and Hybrid Mode HID frame assembler</li>
+					<li>Automatically enabled touchpad gesture forwarding when local Windows 3/4-finger gesture suppression is active</li>
+				</ul>
+			</description>
+		</release>
 		<release version="6.2.3" date="2026-12-17">
 			<description>
 				<p>New features:</p>

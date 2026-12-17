@@ -2,6 +2,14 @@
 
 All notable changes to **Moonlight Qt Plus (`moonlight-qt-plus`)** are documented in this file.
 
+## [v6.2.4] - 2026-12-17
+
+### Fixed
+- **Windows Precision Touchpad Gesture Forwarding (Root-Cause Fix)**:
+  - Replaced asynchronous `SDL_SYSWMEVENT` `WM_INPUT` reading (where Windows immediately invalidates `HRAWINPUT` after `DefWindowProc` returns) with a **synchronous Win32 `SetWindowSubclass` hook (`TouchpadSubclassProc`)** so raw HID touchpad frames are read live before the handle expires.
+  - Added a **Hybrid & Parallel Precision Touchpad HID frame assembler** tracking persistent contacts by `Contact ID` and `Tip Switch` state across multi-packet laptop touchpad reports, and tuned pinch/swipe thresholds for responsive 2-finger pinch zoom (`Ctrl + Scroll`) and 3-finger swipes (`Win+Tab`, `Win+D`, continuous `Alt+Tab`).
+  - Automatically enables `forwardTouchpadGestures` when `disableLocalTouchpadGestures` / `Lock Pad` is enabled so users do not miss forwarding when suppressing local Windows gestures.
+
 ## [v6.2.3] - 2026-12-17
 
 ### Added

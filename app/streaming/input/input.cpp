@@ -496,6 +496,9 @@ void SdlInputHandler::toggleLocalTouchpadGestures()
     m_TouchpadGestureHandler.setDisableLocalGestures(nextDisabled);
     if (Session::get() && Session::get()->getPreferences()) {
         Session::get()->getPreferences()->disableLocalTouchpadGestures = nextDisabled;
+        if (nextDisabled) {
+            Session::get()->getPreferences()->forwardTouchpadGestures = true;
+        }
         Session::get()->getPreferences()->save();
     }
 }

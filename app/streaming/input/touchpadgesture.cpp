@@ -9,6 +9,7 @@
 #include <SDL_syswm.h>
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
+#include <commctrl.h>
 #include <hidsdi.h>
 #include <hidpi.h>
 
@@ -21,6 +22,7 @@ const wchar_t* kLocalGestureKeys[] = {
     L"FourFingerTapEnabled"
 };
 const char* kBackupGroup = "localTouchpadGestureBackup";
+constexpr UINT_PTR kTouchpadSubclassId = 0x4D4C5054; // "MLPT"
 
 void broadcastTouchpadSettingsChanged()
 {
@@ -31,15 +33,39 @@ void broadcastTouchpadSettingsChanged()
                         0,
                         SMTO_ABORTIFHUNG, 300, nullptr);
 }
+
+// Synchronous Win32 WndProc subclass:
+// CRITICAL: HRAWINPUT in WM_INPUT is only valid synchronously during WndProc execution.
+// Reading it later from SDL_SYSWMEVENT fails because DefWindowProc frees the handle immediately.
+LRESULT CALLBACK TouchpadSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
+                                      UINT_PTR uIdSubclass, DWORD_PTR dwRefData)
+{
+    Q_UNUSED(uIdSubclass);
+    auto* handler = reinterpret_cast<TouchpadGestureHandler*>(dwRefData);
+
+    if (uMsg == WM_INPUT && handler != nullptr) {
+        handler->handleWin32RawInput(reinterpret_cast<void*>(lParam));
+    }
+    else if (uMsg == WM_NCDESTROY && handler != nullptr) {
+        RemoveWindowSubclass(hWnd, TouchpadSubclassProc, kTouchpadSubclassId);
+    }
+
+    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+}
 } // namespace
 #endif
 
 TouchpadGestureHandler::TouchpadGestureHandler(bool enabled, bool disableLocalGestures)
-    : m_Enabled(enabled),
+    : m_Enabled(enabled || disableLocalGestures),
       m_DisableLocalGesturesPref(disableLocalGestures),
       m_LocalGesturesSuppressed(false),
       m_RawInputRegistered(false),
+      m_LoggedFirstHidPacket(false),
       m_InjectedModifiers(0),
+      m_AttachedWindow(nullptr),
+      m_AttachedHwnd(nullptr),
+      m_ExpectedFrameContacts(0),
+      m_LastRawReportMs(0),
       m_PinchTracking(false),
       m_LastPinchDist(0.0f),
       m_PinchAccumDist(0.0f),
@@ -61,10 +87,29 @@ TouchpadGestureHandler::~TouchpadGestureHandler()
     resetAndReleaseModifiers();
 }
 
+void TouchpadGestureHandler::setEnabled(bool enabled)
+{
+    if (m_Enabled == enabled) {
+        return;
+    }
+    m_Enabled = enabled;
+    if (m_Enabled) {
+        if (m_AttachedWindow != nullptr && !m_RawInputRegistered) {
+            attachWindow(m_AttachedWindow);
+        }
+    }
+    else {
+        resetAndReleaseModifiers();
+    }
+}
+
 void TouchpadGestureHandler::setDisableLocalGestures(bool disable)
 {
     m_DisableLocalGesturesPref = disable;
     applyLocalGestureSuppression(disable);
+    if (disable && !m_Enabled) {
+        setEnabled(true);
+    }
 }
 
 void TouchpadGestureHandler::restoreLocalGesturesIfBackedUp()
@@ -119,7 +164,6 @@ void TouchpadGestureHandler::applyLocalGestureSuppression(bool suppress)
 
         QSettings settings;
         settings.beginGroup(kBackupGroup);
-        // Only back up original values once to avoid overwriting them with 0
         if (!settings.value("active", false).toBool()) {
             for (const wchar_t* keyName : kLocalGestureKeys) {
                 QString qName = QString::fromWCharArray(keyName);
@@ -158,25 +202,24 @@ void TouchpadGestureHandler::applyLocalGestureSuppression(bool suppress)
 #endif
 }
 
-void TouchpadGestureHandler::setEnabled(bool enabled)
-{
-    if (m_Enabled == enabled) {
-        return;
-    }
-    m_Enabled = enabled;
-    if (!m_Enabled) {
-        resetAndReleaseModifiers();
-    }
-}
-
 void TouchpadGestureHandler::attachWindow(SDL_Window* window)
 {
+    if (window == nullptr) {
+        return;
+    }
+
+    if (m_AttachedWindow != nullptr && m_AttachedWindow != window) {
+        detachWindow();
+    }
+
+    m_AttachedWindow = window;
+
 #if defined(Q_OS_WIN32)
     if (m_DisableLocalGesturesPref) {
         applyLocalGestureSuppression(true);
     }
 
-    if (!m_Enabled || window == nullptr || m_RawInputRegistered) {
+    if (!m_Enabled || m_RawInputRegistered) {
         return;
     }
 
@@ -186,26 +229,36 @@ void TouchpadGestureHandler::attachWindow(SDL_Window* window)
         return;
     }
 
-    SDL_EventState(SDL_SYSWMEVENT, SDL_ENABLE);
+    HWND hwnd = wmInfo.info.win.window;
+    if (hwnd == nullptr) {
+        return;
+    }
+
+    if (!SetWindowSubclass(hwnd, TouchpadSubclassProc, kTouchpadSubclassId, reinterpret_cast<DWORD_PTR>(this))) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "SetWindowSubclass for Precision Touchpad failed");
+        return;
+    }
+    m_AttachedHwnd = hwnd;
 
     RAWINPUTDEVICE rid = {};
     rid.usUsagePage = 0x0D; // HID_USAGE_PAGE_DIGITIZER
     rid.usUsage = 0x05;     // HID_USAGE_DIGITIZER_TOUCH_PAD (Windows Precision Touchpad)
-    rid.dwFlags = 0;        // Foreground only
-    rid.hwndTarget = wmInfo.info.win.window;
+    rid.dwFlags = 0;        // Foreground focus only
+    rid.hwndTarget = hwnd;
 
     if (RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
         m_RawInputRegistered = true;
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
-                    "Registered Windows Precision Touchpad Raw Input for gesture forwarding");
+                    "Registered synchronous Windows Precision Touchpad Raw Input (HWND=%p)",
+                    hwnd);
     }
     else {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
                     "RegisterRawInputDevices(Precision Touchpad) failed: %lu",
                     GetLastError());
+        RemoveWindowSubclass(hwnd, TouchpadSubclassProc, kTouchpadSubclassId);
+        m_AttachedHwnd = nullptr;
     }
-#else
-    Q_UNUSED(window);
 #endif
 }
 
@@ -214,23 +267,31 @@ void TouchpadGestureHandler::detachWindow()
 #if defined(Q_OS_WIN32)
     applyLocalGestureSuppression(false);
 
-    if (!m_RawInputRegistered) {
-        return;
+    if (m_RawInputRegistered) {
+        RAWINPUTDEVICE rid = {};
+        rid.usUsagePage = 0x0D;
+        rid.usUsage = 0x05;
+        rid.dwFlags = RIDEV_REMOVE;
+        rid.hwndTarget = nullptr;
+        RegisterRawInputDevices(&rid, 1, sizeof(rid));
+        m_RawInputRegistered = false;
     }
 
-    RAWINPUTDEVICE rid = {};
-    rid.usUsagePage = 0x0D;
-    rid.usUsage = 0x05;
-    rid.dwFlags = RIDEV_REMOVE;
-    rid.hwndTarget = nullptr;
-    RegisterRawInputDevices(&rid, 1, sizeof(rid));
-    m_RawInputRegistered = false;
+    if (m_AttachedHwnd != nullptr) {
+        RemoveWindowSubclass(reinterpret_cast<HWND>(m_AttachedHwnd), TouchpadSubclassProc, kTouchpadSubclassId);
+        m_AttachedHwnd = nullptr;
+    }
 #endif
+    m_AttachedWindow = nullptr;
 }
 
 bool TouchpadGestureHandler::shouldSuppressPointerInput() const
 {
     if (!m_Enabled) {
+        return false;
+    }
+    // Expire stale raw contact state if touchpad stopped reporting for >250ms
+    if (m_LastRawReportMs != 0 && SDL_TICKS_PASSED(SDL_GetTicks(), m_LastRawReportMs + 250)) {
         return false;
     }
     if (m_ThreeFingerTracking || m_AltTabActive || m_PinchTracking) {
@@ -245,8 +306,6 @@ bool TouchpadGestureHandler::shouldSuppressPointerInput() const
 bool TouchpadGestureHandler::isTrackpadDevice(SDL_TouchID touchId) const
 {
 #if SDL_VERSION_ATLEAST(2, 0, 10)
-    // Only intercept indirect touch devices (trackpads/touchpads),
-    // never direct touchscreens which have their own absolute/relative touch paths.
     return SDL_GetTouchDeviceType(touchId) != SDL_TOUCH_DEVICE_DIRECT;
 #else
     Q_UNUSED(touchId);
@@ -303,7 +362,6 @@ void TouchpadGestureHandler::releaseAllInjectedModifiers()
         return;
     }
 
-    // Release in reverse order to guarantee clean host key state
     releaseModifier(MODIFIER_SHIFT, kVkShift);
     releaseModifier(MODIFIER_ALT, kVkMenu);
     releaseModifier(MODIFIER_CTRL, kVkControl);
@@ -314,6 +372,9 @@ void TouchpadGestureHandler::releaseAllInjectedModifiers()
 void TouchpadGestureHandler::resetAndReleaseModifiers()
 {
     releaseAllInjectedModifiers();
+    m_ExpectedFrameContacts = 0;
+    m_PendingFrameContacts.clear();
+    m_RawActiveContacts.clear();
     m_PinchTracking = false;
     m_LastPinchDist = 0.0f;
     m_PinchAccumDist = 0.0f;
@@ -356,7 +417,19 @@ void TouchpadGestureHandler::triggerAltTabStep(bool reverse)
 
 void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& contacts)
 {
-    const int count = contacts.size();
+    m_LastRawReportMs = SDL_GetTicks();
+
+    // Update persistent active contact map using Tip Switch state
+    for (const TrackpadContact& c : contacts) {
+        if (c.tipDown) {
+            m_RawActiveContacts.insert(c.id, { c.x, c.y });
+        }
+        else {
+            m_RawActiveContacts.remove(c.id);
+        }
+    }
+
+    const int count = m_RawActiveContacts.size();
 
     if (count == 0) {
         if (m_ThreeFingerTracking || m_AltTabActive || m_PinchTracking || m_InjectedModifiers != 0) {
@@ -372,9 +445,10 @@ void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& 
         m_PinchAccumDist = 0.0f;
 
         float cx = 0.0f, cy = 0.0f;
-        for (int i = 0; i < 3; i++) {
-            cx += contacts[i].x;
-            cy += contacts[i].y;
+        int sampled = 0;
+        for (auto it = m_RawActiveContacts.cbegin(); it != m_RawActiveContacts.cend() && sampled < 3; ++it, ++sampled) {
+            cx += it.value().x;
+            cy += it.value().y;
         }
         cx /= 3.0f;
         cy /= 3.0f;
@@ -387,11 +461,11 @@ void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& 
             m_SwipeStartX = cx;
             m_SwipeStartY = cy;
             m_AltTabAnchorX = cx;
-            m_SuppressPointerUntilMs = SDL_GetTicks() + 200;
+            m_SuppressPointerUntilMs = SDL_GetTicks() + 250;
             return;
         }
 
-        m_SuppressPointerUntilMs = SDL_GetTicks() + 200;
+        m_SuppressPointerUntilMs = SDL_GetTicks() + 250;
 
         if (m_AltTabActive) {
             float stepDx = cx - m_AltTabAnchorX;
@@ -413,9 +487,11 @@ void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& 
             if (absDy > absDx && absDy >= kSwipeTriggerThreshold) {
                 m_SwipeTriggered = true;
                 if (dy < 0.0f) {
+                    SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Touchpad 3-finger swipe UP -> Win+Tab");
                     sendAtomicKeyCombo(MODIFIER_META, kVkLWin, kVkTab);
                 }
                 else {
+                    SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Touchpad 3-finger swipe DOWN -> Win+D");
                     sendAtomicKeyCombo(MODIFIER_META, kVkLWin, kVkD);
                 }
             }
@@ -423,6 +499,7 @@ void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& 
                 m_SwipeTriggered = true;
                 m_AltTabActive = true;
                 m_AltTabAnchorX = cx;
+                SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Touchpad 3-finger swipe %s -> Alt+Tab", dx < 0.0f ? "LEFT" : "RIGHT");
                 triggerAltTabStep(dx < 0.0f);
             }
         }
@@ -431,8 +508,13 @@ void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& 
 
     // --- 2-finger pinch zoom recognition ---
     if (count == 2 && !m_ThreeFingerTracking && !m_AltTabActive) {
-        float dx = contacts[0].x - contacts[1].x;
-        float dy = contacts[0].y - contacts[1].y;
+        auto it = m_RawActiveContacts.cbegin();
+        FingerPos p0 = it.value();
+        ++it;
+        FingerPos p1 = it.value();
+
+        float dx = p0.x - p1.x;
+        float dy = p0.y - p1.y;
         float dist = std::sqrt(dx * dx + dy * dy);
 
         if (!m_PinchTracking) {
@@ -464,23 +546,19 @@ void TouchpadGestureHandler::processRawContacts(const QVector<TrackpadContact>& 
     m_PinchAccumDist = 0.0f;
 }
 
-bool TouchpadGestureHandler::handleSysWMEvent(const SDL_SysWMEvent* event, SDL_Window* window)
-{
 #if defined(Q_OS_WIN32)
-    if (!m_Enabled || event == nullptr || event->msg == nullptr) {
+bool TouchpadGestureHandler::handleWin32RawInput(void* rawInputHandle)
+{
+    if (!m_Enabled || rawInputHandle == nullptr) {
         return false;
     }
 
-    if (event->msg->subsystem != SDL_SYSWM_WINDOWS || event->msg->msg.win.msg != WM_INPUT) {
-        return false;
-    }
-
-    if (!hasInputFocus(window)) {
+    if (m_AttachedWindow != nullptr && !hasInputFocus(m_AttachedWindow)) {
         resetAndReleaseModifiers();
         return false;
     }
 
-    HRAWINPUT hRawInput = reinterpret_cast<HRAWINPUT>(event->msg->msg.win.lParam);
+    HRAWINPUT hRawInput = reinterpret_cast<HRAWINPUT>(rawInputHandle);
     UINT rawSize = 0;
     if (GetRawInputData(hRawInput, RID_INPUT, nullptr, &rawSize, sizeof(RAWINPUTHEADER)) != 0 || rawSize == 0) {
         return false;
@@ -496,7 +574,6 @@ bool TouchpadGestureHandler::handleSysWMEvent(const SDL_SysWMEvent* event, SDL_W
         return false;
     }
 
-    // Fetch HID preparsed data for this device
     UINT preparsedSize = 0;
     if (GetRawInputDeviceInfoW(raw->header.hDevice, RIDI_PREPARSEDDATA, nullptr, &preparsedSize) != 0 || preparsedSize == 0) {
         return false;
@@ -513,9 +590,15 @@ bool TouchpadGestureHandler::handleSysWMEvent(const SDL_SysWMEvent* event, SDL_W
         return false;
     }
 
-    // Verify this HID device is a Precision Touchpad (UsagePage 0x0D, Usage 0x05)
     if (caps.UsagePage != 0x0D || caps.Usage != 0x05) {
         return false;
+    }
+
+    if (!m_LoggedFirstHidPacket) {
+        m_LoggedFirstHidPacket = true;
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                    "Receiving live Windows Precision Touchpad HID reports (valueCaps=%u, buttonCaps=%u)",
+                    caps.NumberInputValueCaps, caps.NumberInputButtonCaps);
     }
 
     USHORT valueCapsCount = caps.NumberInputValueCaps;
@@ -525,10 +608,37 @@ bool TouchpadGestureHandler::handleSysWMEvent(const SDL_SysWMEvent* event, SDL_W
         return false;
     }
 
-    USHORT buttonCapsCount = caps.NumberInputButtonCaps;
-    std::vector<HIDP_BUTTON_CAPS> buttonCaps(buttonCapsCount);
-    if (buttonCapsCount > 0) {
-        HidP_GetButtonCaps(HidP_Input, buttonCaps.data(), &buttonCapsCount, preparsed);
+    struct ContactSlot {
+        USHORT linkCollection;
+        LONG minX, maxX;
+        LONG minY, maxY;
+        bool hasX, hasY;
+    };
+    QHash<USHORT, ContactSlot> slotsByLink;
+    USHORT contactCountLink = 0;
+
+    for (USHORT i = 0; i < valueCapsCount; i++) {
+        const HIDP_VALUE_CAPS& vc = valueCaps[i];
+        if (vc.IsRange) {
+            continue;
+        }
+        if (vc.UsagePage == 0x0D && vc.NotRange.Usage == 0x54) { // Contact Count
+            contactCountLink = vc.LinkCollection;
+        }
+        else if (vc.UsagePage == 0x01 && vc.NotRange.Usage == 0x30) { // Generic Desktop X
+            auto& s = slotsByLink[vc.LinkCollection];
+            s.linkCollection = vc.LinkCollection;
+            s.minX = vc.LogicalMin;
+            s.maxX = vc.LogicalMax;
+            s.hasX = true;
+        }
+        else if (vc.UsagePage == 0x01 && vc.NotRange.Usage == 0x31) { // Generic Desktop Y
+            auto& s = slotsByLink[vc.LinkCollection];
+            s.linkCollection = vc.LinkCollection;
+            s.minY = vc.LogicalMin;
+            s.maxY = vc.LogicalMax;
+            s.hasY = true;
+        }
     }
 
     const BYTE* reportPtr = raw->data.hid.bRawData;
@@ -538,44 +648,33 @@ bool TouchpadGestureHandler::handleSysWMEvent(const SDL_SysWMEvent* event, SDL_W
     for (DWORD r = 0; r < reportCount; r++) {
         PCHAR report = reinterpret_cast<PCHAR>(const_cast<BYTE*>(reportPtr + r * reportSize));
 
-        // Discover all distinct contact link collections that carry X/Y
-        struct ContactSlot {
-            USHORT linkCollection;
-            LONG minX, maxX;
-            LONG minY, maxY;
-            bool hasX, hasY;
-        };
-        QHash<USHORT, ContactSlot> slotsByLink;
+        ULONG contactCount = 0;
+        bool hasContactCount = (HidP_GetUsageValue(HidP_Input, 0x0D, contactCountLink, 0x54,
+                                                   &contactCount, preparsed, report, reportSize) == HIDP_STATUS_SUCCESS);
 
-        for (USHORT i = 0; i < valueCapsCount; i++) {
-            const HIDP_VALUE_CAPS& vc = valueCaps[i];
-            if (vc.IsRange) {
-                continue;
+        // New logical frame starts whenever Contact Count > 0 (Precision Touchpad Hybrid & Parallel spec)
+        if (hasContactCount && contactCount > 0) {
+            if (!m_PendingFrameContacts.isEmpty()) {
+                processRawContacts(m_PendingFrameContacts);
+                m_PendingFrameContacts.clear();
             }
-            if (vc.UsagePage == 0x01 && vc.NotRange.Usage == 0x30) { // Generic Desktop X
-                auto& s = slotsByLink[vc.LinkCollection];
-                s.linkCollection = vc.LinkCollection;
-                s.minX = vc.LogicalMin;
-                s.maxX = vc.LogicalMax;
-                s.hasX = true;
-            }
-            else if (vc.UsagePage == 0x01 && vc.NotRange.Usage == 0x31) { // Generic Desktop Y
-                auto& s = slotsByLink[vc.LinkCollection];
-                s.linkCollection = vc.LinkCollection;
-                s.minY = vc.LogicalMin;
-                s.maxY = vc.LogicalMax;
-                s.hasY = true;
-            }
+            m_ExpectedFrameContacts = static_cast<int>(contactCount);
         }
 
-        QVector<TrackpadContact> activeContacts;
+        QVector<TrackpadContact> packetContacts;
         for (auto it = slotsByLink.cbegin(); it != slotsByLink.cend(); ++it) {
             const ContactSlot& slot = it.value();
             if (!slot.hasX || !slot.hasY || slot.maxX <= slot.minX || slot.maxY <= slot.minY) {
                 continue;
             }
 
-            // Check Tip Switch (UsagePage 0x0D, Usage 0x42) in this link collection
+            ULONG rawX = 0, rawY = 0, contactId = slot.linkCollection;
+            if (HidP_GetUsageValue(HidP_Input, 0x01, slot.linkCollection, 0x30, &rawX, preparsed, report, reportSize) != HIDP_STATUS_SUCCESS ||
+                HidP_GetUsageValue(HidP_Input, 0x01, slot.linkCollection, 0x31, &rawY, preparsed, report, reportSize) != HIDP_STATUS_SUCCESS) {
+                continue;
+            }
+            bool hasId = (HidP_GetUsageValue(HidP_Input, 0x0D, slot.linkCollection, 0x51, &contactId, preparsed, report, reportSize) == HIDP_STATUS_SUCCESS);
+
             ULONG usageLen = 8;
             USAGE usages[8] = {};
             bool tipDown = false;
@@ -588,31 +687,43 @@ bool TouchpadGestureHandler::handleSysWMEvent(const SDL_SysWMEvent* event, SDL_W
                 }
             }
 
-            if (!tipDown) {
-                continue;
+            // Skip completely empty unused slots (no tip down and not previously tracked)
+            if (!tipDown && !m_RawActiveContacts.contains(static_cast<uint32_t>(contactId))) {
+                if (!hasId || (rawX == 0 && rawY == 0)) {
+                    continue;
+                }
             }
-
-            ULONG rawX = 0, rawY = 0, contactId = slot.linkCollection;
-            if (HidP_GetUsageValue(HidP_Input, 0x01, slot.linkCollection, 0x30, &rawX, preparsed, report, reportSize) != HIDP_STATUS_SUCCESS ||
-                HidP_GetUsageValue(HidP_Input, 0x01, slot.linkCollection, 0x31, &rawY, preparsed, report, reportSize) != HIDP_STATUS_SUCCESS) {
-                continue;
-            }
-            HidP_GetUsageValue(HidP_Input, 0x0D, slot.linkCollection, 0x51, &contactId, preparsed, report, reportSize);
 
             float normX = static_cast<float>(static_cast<LONG>(rawX) - slot.minX) / static_cast<float>(slot.maxX - slot.minX);
             float normY = static_cast<float>(static_cast<LONG>(rawY) - slot.minY) / static_cast<float>(slot.maxY - slot.minY);
-            activeContacts.append({ static_cast<uint32_t>(contactId), normX, normY });
+            packetContacts.append({ static_cast<uint32_t>(contactId), normX, normY, tipDown });
         }
 
-        processRawContacts(activeContacts);
+        if (m_ExpectedFrameContacts > 0) {
+            for (const TrackpadContact& c : packetContacts) {
+                m_PendingFrameContacts.append(c);
+            }
+            if (m_PendingFrameContacts.size() >= m_ExpectedFrameContacts) {
+                processRawContacts(m_PendingFrameContacts);
+                m_PendingFrameContacts.clear();
+                m_ExpectedFrameContacts = 0;
+            }
+        }
+        else if (!packetContacts.isEmpty()) {
+            processRawContacts(packetContacts);
+        }
     }
 
     return true;
-#else
+}
+#endif
+
+bool TouchpadGestureHandler::handleSysWMEvent(const SDL_SysWMEvent* event, SDL_Window* window)
+{
+    // Windows WM_INPUT is handled synchronously inside TouchpadSubclassProc
     Q_UNUSED(event);
     Q_UNUSED(window);
     return false;
-#endif
 }
 
 bool TouchpadGestureHandler::handleMultiGestureEvent(const SDL_MultiGestureEvent* event, SDL_Window* window)

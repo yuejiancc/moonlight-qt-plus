@@ -21,7 +21,7 @@ public:
     // Crash-safe recovery on app startup: restores backed-up Windows touchpad registry values if left behind
     static void restoreLocalGesturesIfBackedUp();
 
-    // Attach/detach SDL window for OS-native Precision Touchpad Raw Input (Windows)
+    // Attach/detach SDL window for OS-native Precision Touchpad Raw Input (Windows synchronous WndProc subclass)
     void attachWindow(SDL_Window* window);
     void detachWindow();
 
@@ -37,6 +37,11 @@ public:
     // Must be called on focus loss, stream end, or forced reset to guarantee zero stuck keys
     void resetAndReleaseModifiers();
 
+#if defined(Q_OS_WIN32)
+    // Internal synchronous Win32 WM_INPUT handler invoked from WndProc subclass
+    bool handleWin32RawInput(void* rawInputHandle);
+#endif
+
 private:
     struct FingerPos {
         float x;
@@ -47,6 +52,7 @@ private:
         uint32_t id;
         float x;
         float y;
+        bool tipDown;
     };
 
     bool isTrackpadDevice(SDL_TouchID touchId) const;
@@ -63,9 +69,9 @@ private:
     void triggerAltTabStep(bool reverse);
     void applyLocalGestureSuppression(bool suppress);
 
-    static constexpr float kPinchStepThreshold = 0.035f;
-    static constexpr float kSwipeTriggerThreshold = 0.10f;
-    static constexpr float kAltTabRepeatThreshold = 0.09f;
+    static constexpr float kPinchStepThreshold = 0.030f;
+    static constexpr float kSwipeTriggerThreshold = 0.085f;
+    static constexpr float kAltTabRepeatThreshold = 0.085f;
 
     // Windows Virtual-Key codes for Limelight protocol
     static constexpr short kVkTab     = 0x09;
@@ -79,7 +85,17 @@ private:
     bool m_DisableLocalGesturesPref;
     bool m_LocalGesturesSuppressed;
     bool m_RawInputRegistered;
+    bool m_LoggedFirstHidPacket;
     uint8_t m_InjectedModifiers;
+
+    SDL_Window* m_AttachedWindow;
+    void* m_AttachedHwnd;
+
+    // Multi-packet (Hybrid Mode) Windows Precision Touchpad frame assembler
+    int m_ExpectedFrameContacts;
+    QVector<TrackpadContact> m_PendingFrameContacts;
+    QHash<uint32_t, FingerPos> m_RawActiveContacts;
+    Uint32 m_LastRawReportMs;
 
     // Pinch zoom state
     bool m_PinchTracking;

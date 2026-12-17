@@ -1582,6 +1582,9 @@ Flickable {
                         checked: StreamingPreferences.disableLocalTouchpadGestures
                         onCheckedChanged: {
                             StreamingPreferences.disableLocalTouchpadGestures = checked
+                            if (checked && !StreamingPreferences.forwardTouchpadGestures) {
+                                StreamingPreferences.forwardTouchpadGestures = true
+                            }
                         }
                     }
 
