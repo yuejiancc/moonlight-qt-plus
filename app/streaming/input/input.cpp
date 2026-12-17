@@ -22,7 +22,7 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
       m_CaptureSystemKeysMode(prefs.captureSysKeysMode),
       m_HotkeyModifier(prefs.hotkeyModifier),
       m_QuickMenu(this),
-      m_TouchpadGestureHandler(prefs.forwardTouchpadGestures),
+      m_TouchpadGestureHandler(prefs.forwardTouchpadGestures, prefs.disableLocalTouchpadGestures),
       m_MouseCursorCapturedVisibilityState(SDL_DISABLE),
       m_LongPressTimer(0),
       m_StreamWidth(streamWidth),
@@ -488,4 +488,14 @@ void SdlInputHandler::handleMultiGestureEvent(SDL_MultiGestureEvent* event)
 void SdlInputHandler::handleSysWMEvent(SDL_SysWMEvent* event)
 {
     m_TouchpadGestureHandler.handleSysWMEvent(event, m_Window);
+}
+
+void SdlInputHandler::toggleLocalTouchpadGestures()
+{
+    bool nextDisabled = !m_TouchpadGestureHandler.isLocalGesturesDisabled();
+    m_TouchpadGestureHandler.setDisableLocalGestures(nextDisabled);
+    if (Session::get() && Session::get()->getPreferences()) {
+        Session::get()->getPreferences()->disableLocalTouchpadGestures = nextDisabled;
+        Session::get()->getPreferences()->save();
+    }
 }

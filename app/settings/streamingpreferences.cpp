@@ -9,6 +9,8 @@
 #include <QReadWriteLock>
 #include <QtMath>
 #include <QStringList>
+#include <QDesktopServices>
+#include <QUrl>
 
 #include <QtDebug>
 
@@ -62,6 +64,7 @@
 #define SER_SHOWFLOATINGBALL "showfloatingball"
 #define SER_SHOWPLUSBADGE "showplusbadge"
 #define SER_FORWARDTOUCHPADGESTURES "forwardtouchpadgestures"
+#define SER_DISABLELOCALTOUCHPADGESTURES "disablelocaltouchpadgestures"
 #define SER_REQUESTVIRTUALDISPLAY "requestvirtualdisplay"
 #define SER_HOTKEYMODIFIER "hotkeymodifier"
 #define SER_HK_QUICKMENU "hk_quickmenu"
@@ -208,6 +211,7 @@ void StreamingPreferences::loadFromSettings(QSettings& settings)
     showFloatingBall = settings.value(SER_SHOWFLOATINGBALL, true).toBool();
     showPlusBadge = settings.value(SER_SHOWPLUSBADGE, true).toBool();
     forwardTouchpadGestures = settings.value(SER_FORWARDTOUCHPADGESTURES, false).toBool();
+    disableLocalTouchpadGestures = settings.value(SER_DISABLELOCALTOUCHPADGESTURES, false).toBool();
     requestVirtualDisplay = settings.value(SER_REQUESTVIRTUALDISPLAY, false).toBool();
     hotkeyModifier = static_cast<HotkeyModifier>(settings.value(SER_HOTKEYMODIFIER,
                                                                 static_cast<int>(HotkeyModifier::HM_CTRL_ALT_SHIFT)).toInt());
@@ -425,6 +429,7 @@ void StreamingPreferences::saveToSettings(QSettings& settings) const
     settings.setValue(SER_SHOWFLOATINGBALL, showFloatingBall);
     settings.setValue(SER_SHOWPLUSBADGE, showPlusBadge);
     settings.setValue(SER_FORWARDTOUCHPADGESTURES, forwardTouchpadGestures);
+    settings.setValue(SER_DISABLELOCALTOUCHPADGESTURES, disableLocalTouchpadGestures);
     settings.setValue(SER_REQUESTVIRTUALDISPLAY, requestVirtualDisplay);
     settings.setValue(SER_HOTKEYMODIFIER, static_cast<int>(hotkeyModifier));
     settings.setValue(SER_HK_QUICKMENU, hotkeyQuickMenu);
@@ -484,6 +489,7 @@ void StreamingPreferences::emitAllChanged()
     emit showFloatingBallChanged();
     emit showPlusBadgeChanged();
     emit forwardTouchpadGesturesChanged();
+    emit disableLocalTouchpadGesturesChanged();
     emit requestVirtualDisplayChanged();
     emit hotkeysChanged();
     emit activeProfileChanged();
@@ -696,6 +702,13 @@ void StreamingPreferences::setHostProfile(const QString& hostUuid, const QString
         settings.setValue(hostUuid, profileName.trimmed());
     }
     settings.endGroup();
+}
+
+void StreamingPreferences::openWindowsTouchpadSettings()
+{
+#if defined(Q_OS_WIN32)
+    QDesktopServices::openUrl(QUrl("ms-settings:devices-touchpad"));
+#endif
 }
 
 int StreamingPreferences::getDefaultBitrate(int width, int height, int fps, bool yuv444)

@@ -2,6 +2,7 @@
 
 #include <Limelight.h>
 #include <SDL_syswm.h>
+#include <QSettings>
 #include <cmath>
 #include <vector>
 
@@ -10,10 +11,33 @@
 #include <Windows.h>
 #include <hidsdi.h>
 #include <hidpi.h>
+
+namespace {
+const wchar_t* kPrecisionTouchPadRegPath = L"Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad";
+const wchar_t* kLocalGestureKeys[] = {
+    L"ThreeFingerSlideEnabled",
+    L"ThreeFingerTapEnabled",
+    L"FourFingerSlideEnabled",
+    L"FourFingerTapEnabled"
+};
+const char* kBackupGroup = "localTouchpadGestureBackup";
+
+void broadcastTouchpadSettingsChanged()
+{
+    SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0,
+                        reinterpret_cast<LPARAM>(L"PrecisionTouchPad"),
+                        SMTO_ABORTIFHUNG, 300, nullptr);
+    SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0,
+                        0,
+                        SMTO_ABORTIFHUNG, 300, nullptr);
+}
+} // namespace
 #endif
 
-TouchpadGestureHandler::TouchpadGestureHandler(bool enabled)
+TouchpadGestureHandler::TouchpadGestureHandler(bool enabled, bool disableLocalGestures)
     : m_Enabled(enabled),
+      m_DisableLocalGesturesPref(disableLocalGestures),
+      m_LocalGesturesSuppressed(false),
       m_RawInputRegistered(false),
       m_InjectedModifiers(0),
       m_PinchTracking(false),
@@ -32,8 +56,106 @@ TouchpadGestureHandler::TouchpadGestureHandler(bool enabled)
 
 TouchpadGestureHandler::~TouchpadGestureHandler()
 {
+    applyLocalGestureSuppression(false);
     detachWindow();
     resetAndReleaseModifiers();
+}
+
+void TouchpadGestureHandler::setDisableLocalGestures(bool disable)
+{
+    m_DisableLocalGesturesPref = disable;
+    applyLocalGestureSuppression(disable);
+}
+
+void TouchpadGestureHandler::restoreLocalGesturesIfBackedUp()
+{
+#if defined(Q_OS_WIN32)
+    QSettings settings;
+    settings.beginGroup(kBackupGroup);
+    bool hasBackup = settings.value("active", false).toBool();
+    if (!hasBackup) {
+        settings.endGroup();
+        return;
+    }
+
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kPrecisionTouchPadRegPath, 0, KEY_SET_VALUE, &hKey) == ERROR_SUCCESS) {
+        for (const wchar_t* keyName : kLocalGestureKeys) {
+            QString qName = QString::fromWCharArray(keyName);
+            bool existed = settings.value(qName + "_exists", false).toBool();
+            if (existed) {
+                DWORD origVal = static_cast<DWORD>(settings.value(qName + "_val", 1).toUInt());
+                RegSetValueExW(hKey, keyName, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&origVal), sizeof(origVal));
+            }
+            else {
+                RegDeleteValueW(hKey, keyName);
+            }
+        }
+        RegCloseKey(hKey);
+        broadcastTouchpadSettingsChanged();
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Restored Windows Precision Touchpad 3/4-finger gesture settings");
+    }
+
+    settings.remove("");
+    settings.endGroup();
+    settings.sync();
+#endif
+}
+
+void TouchpadGestureHandler::applyLocalGestureSuppression(bool suppress)
+{
+#if defined(Q_OS_WIN32)
+    if (suppress == m_LocalGesturesSuppressed) {
+        return;
+    }
+
+    if (suppress) {
+        HKEY hKey = nullptr;
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, kPrecisionTouchPadRegPath, 0, nullptr, 0,
+                            KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &hKey, nullptr) != ERROR_SUCCESS) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Failed to open PrecisionTouchPad registry key");
+            return;
+        }
+
+        QSettings settings;
+        settings.beginGroup(kBackupGroup);
+        // Only back up original values once to avoid overwriting them with 0
+        if (!settings.value("active", false).toBool()) {
+            for (const wchar_t* keyName : kLocalGestureKeys) {
+                QString qName = QString::fromWCharArray(keyName);
+                DWORD val = 0;
+                DWORD type = 0;
+                DWORD size = sizeof(val);
+                if (RegQueryValueExW(hKey, keyName, nullptr, &type, reinterpret_cast<LPBYTE>(&val), &size) == ERROR_SUCCESS && type == REG_DWORD) {
+                    settings.setValue(qName + "_exists", true);
+                    settings.setValue(qName + "_val", static_cast<uint>(val));
+                }
+                else {
+                    settings.setValue(qName + "_exists", false);
+                }
+            }
+            settings.setValue("active", true);
+            settings.sync();
+        }
+        settings.endGroup();
+
+        DWORD zero = 0;
+        for (const wchar_t* keyName : kLocalGestureKeys) {
+            RegSetValueExW(hKey, keyName, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&zero), sizeof(zero));
+        }
+        RegCloseKey(hKey);
+
+        broadcastTouchpadSettingsChanged();
+        m_LocalGesturesSuppressed = true;
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Disabled local Windows 3/4-finger touchpad gestures for streaming");
+    }
+    else {
+        restoreLocalGesturesIfBackedUp();
+        m_LocalGesturesSuppressed = false;
+    }
+#else
+    Q_UNUSED(suppress);
+#endif
 }
 
 void TouchpadGestureHandler::setEnabled(bool enabled)
@@ -50,6 +172,10 @@ void TouchpadGestureHandler::setEnabled(bool enabled)
 void TouchpadGestureHandler::attachWindow(SDL_Window* window)
 {
 #if defined(Q_OS_WIN32)
+    if (m_DisableLocalGesturesPref) {
+        applyLocalGestureSuppression(true);
+    }
+
     if (!m_Enabled || window == nullptr || m_RawInputRegistered) {
         return;
     }
@@ -86,6 +212,8 @@ void TouchpadGestureHandler::attachWindow(SDL_Window* window)
 void TouchpadGestureHandler::detachWindow()
 {
 #if defined(Q_OS_WIN32)
+    applyLocalGestureSuppression(false);
+
     if (!m_RawInputRegistered) {
         return;
     }

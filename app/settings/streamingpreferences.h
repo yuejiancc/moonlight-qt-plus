@@ -174,6 +174,7 @@ public:
     Q_PROPERTY(bool showFloatingBall MEMBER showFloatingBall NOTIFY showFloatingBallChanged)
     Q_PROPERTY(bool showPlusBadge MEMBER showPlusBadge NOTIFY showPlusBadgeChanged)
     Q_PROPERTY(bool forwardTouchpadGestures MEMBER forwardTouchpadGestures NOTIFY forwardTouchpadGesturesChanged)
+    Q_PROPERTY(bool disableLocalTouchpadGestures MEMBER disableLocalTouchpadGestures NOTIFY disableLocalTouchpadGesturesChanged)
     Q_PROPERTY(bool requestVirtualDisplay MEMBER requestVirtualDisplay NOTIFY requestVirtualDisplayChanged)
     Q_PROPERTY(HotkeyModifier hotkeyModifier MEMBER hotkeyModifier NOTIFY hotkeysChanged)
     Q_PROPERTY(QString hotkeyQuickMenu MEMBER hotkeyQuickMenu NOTIFY hotkeysChanged)
@@ -197,6 +198,7 @@ public:
     Q_INVOKABLE void applyPreset(const QString& presetId);
     Q_INVOKABLE QString getHostProfile(const QString& hostUuid);
     Q_INVOKABLE void setHostProfile(const QString& hostUuid, const QString& profileName);
+    Q_INVOKABLE void openWindowsTouchpadSettings();
 
     // Directly accessible members for preferences
     int width;
@@ -246,6 +248,7 @@ public:
     bool showFloatingBall;
     bool showPlusBadge;
     bool forwardTouchpadGestures;
+    bool disableLocalTouchpadGestures;
     bool requestVirtualDisplay;
     HotkeyModifier hotkeyModifier;
     QString hotkeyQuickMenu;
@@ -305,6 +308,7 @@ signals:
     void showFloatingBallChanged();
     void showPlusBadgeChanged();
     void forwardTouchpadGesturesChanged();
+    void disableLocalTouchpadGesturesChanged();
     void requestVirtualDisplayChanged();
     void hotkeysChanged();
     void activeProfileChanged();

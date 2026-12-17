@@ -2,6 +2,13 @@
 
 All notable changes to **Moonlight Qt Plus (`moonlight-qt-plus`)** are documented in this file.
 
+## [v6.2.3] - 2026-12-17
+
+### Added
+- **One-Click Disable Local Windows 3/4-Finger Touchpad Gestures (`disableLocalTouchpadGestures`)**:
+  - Automatically backs up current `HKCU\Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad` 3/4-finger gesture values (no admin/UAC required), disables them during streaming, and restores them automatically on stream exit (plus crash-safe auto-recovery on next startup).
+  - Added quick toggle button (**Lock Pad / Pad Locked**) inside the in-stream floating Quick Control Panel and a **Touchpad Settings** (`ms-settings:devices-touchpad`) shortcut button in Input Settings.
+
 ## [v6.2.2] - 2026-12-15
 
 ### Fixed & Improved

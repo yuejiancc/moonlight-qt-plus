@@ -36,7 +36,8 @@ public:
         ActionBitrateNext,
         ActionToggleHdr,
         ActionToggleYuv444,
-        ActionApplyReconnect
+        ActionApplyReconnect,
+        ActionToggleLocalGestures
     };
 
     explicit QuickMenu(SdlInputHandler* inputHandler);

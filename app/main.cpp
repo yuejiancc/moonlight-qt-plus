@@ -66,6 +66,7 @@
 #include "backend/computermanager.h"
 #include "backend/systemproperties.h"
 #include "streaming/session.h"
+#include "streaming/input/touchpadgesture.h"
 #include "settings/streamingpreferences.h"
 #include "gui/sdlgamepadkeynavigation.h"
 
@@ -467,6 +468,9 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationDomain("moonlight-stream.com");
     QCoreApplication::setApplicationName("Moonlight Qt Plus");
     QGuiApplication::setApplicationDisplayName("Moonlight Qt Plus");
+
+    // Recover Windows touchpad gesture settings if a previous session exited abnormally
+    TouchpadGestureHandler::restoreLocalGesturesIfBackedUp();
 
     if (QFile(QDir::currentPath() + "/portable.dat").exists()) {
         QSettings::setDefaultFormat(QSettings::IniFormat);

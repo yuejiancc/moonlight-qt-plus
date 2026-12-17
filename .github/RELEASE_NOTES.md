@@ -1,11 +1,11 @@
 **Moonlight Qt Plus ${TAG}** (`${VERSION} (based on Moonlight 6.2.0)`)
 
 ### 中文发布说明
-**Moonlight Qt Plus ${TAG}** 发布！本次更新重点修复了 Windows 精密触控板多指手势拦截，并新增悬浮菜单局内免断连动态调码率。
+**Moonlight Qt Plus ${TAG}** 发布！本次更新新增**一键禁用本地 Windows 触控板三指/四指系统手势**开关（免管理员权限，退出自动恢复，异常崩溃重启自恢复）。
 
 **本次更新亮点：**
-* **修复 Windows 精密触控板多指手势拦截**：接入 Win32 原生 Raw Input HID 精密触控板接口（`0x0D / 0x05`），直接解析多指触点，在 Windows 10/11 笔记本上真正支持双指捏合缩放（`Ctrl + 滚轮`）与三指滑动（上滑 `Win+Tab`、下滑 `Win+D`、左右滑持续 `Alt+Tab`），并在手势期间抑制多余的鼠标/滚轮抖动。
-* **悬浮菜单局内免断连动态调码率**：在悬浮控制面板点击码率 `<` / `>` 立即后台异步下发 `/bitrate` 实时码率调整指令（兼容 Foundation Sunshine 等支持局内热调码率的服务端）并保存配置，**不再断开重连**；若服务端不支持热调，也不会强制断流，可按需手动点 `Apply & Reconnect`。
+* **一键禁用本地三指/四指触控板系统手势**：在“输入设置”中新增开关，同时在串流悬浮控制面板新增 **`Lock Pad` / `Pad Locked`** 实时切换按钮。开启后自动备份当前 `HKCU\...\PrecisionTouchPad` 原始设置并临时禁用本地三指/四指系统手势（避免串流时本地 Windows 抢先响应任务视图/切窗口），退出串流自动还原；即使发生异常崩溃，下次启动也会自动恢复原设置。
+* **一键跳转 Windows 触摸板设置**：在输入设置开关旁新增“打开系统触摸板设置”快捷按钮（`ms-settings:devices-touchpad`）作为兜底。
 
 ---
 
@@ -13,8 +13,8 @@
 **Moonlight Qt Plus ${TAG}** (`${VERSION} (based on Moonlight 6.2.0)`).
 
 **What's new in ${TAG}:**
-* **Fixed Windows Precision Touchpad Multi-Finger Gestures**: Implemented native Win32 Raw Input HID (`0x0D / 0x05`) contact parsing in `TouchpadGestureHandler`, making 2-finger pinch zoom (`Ctrl + Scroll`) and 3-finger swipes (`Win+Tab`, `Win+D`, continuous `Alt+Tab`) work reliably on Windows 10/11 laptops while suppressing redundant OS-synthesized mouse/wheel events.
-* **Live Non-Disconnecting Bitrate Adjustment**: Stepping Bitrate (`<` / `>`) in the floating Quick Control Panel now asynchronously invokes the host `/bitrate` endpoint (for compatible Sunshine/Apollo forks) and saves the preference **without disconnecting the stream**.
+* **One-Click Disable Local Windows 3/4-Finger Touchpad Gestures**: Added an opt-in switch in Input Settings and a live **`Lock Pad`** toggle pill in the in-stream Quick Control Panel. Automatically backs up and disables `HKCU\...\PrecisionTouchPad` 3/4-finger gestures (no UAC/admin required) while streaming, automatically restores them when streaming ends, and performs crash-safe recovery on next launch.
+* **Touchpad Settings Shortcut**: Added a direct `ms-settings:devices-touchpad` button in Input Settings.
 
 ### Downloads / 下载
 * **Windows x64 Installer (Setup)**: [MoonlightQtPlusSetup-${VERSION}.exe](https://github.com/${REPO}/releases/download/${TAG}/MoonlightQtPlusSetup-${VERSION}.exe)

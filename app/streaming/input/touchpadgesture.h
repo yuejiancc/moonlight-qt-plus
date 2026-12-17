@@ -9,11 +9,17 @@
 class TouchpadGestureHandler
 {
 public:
-    explicit TouchpadGestureHandler(bool enabled);
+    explicit TouchpadGestureHandler(bool enabled, bool disableLocalGestures = false);
     ~TouchpadGestureHandler();
 
     void setEnabled(bool enabled);
     bool isEnabled() const { return m_Enabled; }
+
+    void setDisableLocalGestures(bool disable);
+    bool isLocalGesturesDisabled() const { return m_LocalGesturesSuppressed; }
+
+    // Crash-safe recovery on app startup: restores backed-up Windows touchpad registry values if left behind
+    static void restoreLocalGesturesIfBackedUp();
 
     // Attach/detach SDL window for OS-native Precision Touchpad Raw Input (Windows)
     void attachWindow(SDL_Window* window);
@@ -55,6 +61,7 @@ private:
     void sendAtomicKeyCombo(uint8_t modifierBit, short modifierVk, short keyVk);
     void sendPinchZoomPulse(signed char scrollClicks);
     void triggerAltTabStep(bool reverse);
+    void applyLocalGestureSuppression(bool suppress);
 
     static constexpr float kPinchStepThreshold = 0.035f;
     static constexpr float kSwipeTriggerThreshold = 0.10f;
@@ -69,6 +76,8 @@ private:
     static constexpr short kVkLWin    = 0x5B;
 
     bool m_Enabled;
+    bool m_DisableLocalGesturesPref;
+    bool m_LocalGesturesSuppressed;
     bool m_RawInputRegistered;
     uint8_t m_InjectedModifiers;
 

@@ -182,6 +182,10 @@ public:
 
     bool isAbsoluteMouseMode() const { return m_AbsoluteMouseMode; }
 
+    bool isLocalTouchpadGesturesDisabled() const { return m_TouchpadGestureHandler.isLocalGesturesDisabled(); }
+
+    void toggleLocalTouchpadGestures();
+
     void triggerQuickAction(QuickAction action);
 
     static
